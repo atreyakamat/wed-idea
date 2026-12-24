@@ -6,11 +6,13 @@ import { composePrint, printImage, sharePrint } from "@/lib/booth/print";
 import type { BoothEvent, Visit } from "@/lib/booth/types";
 import { markPaid, needsUpload, undoPaid } from "@/lib/booth/visits";
 import { processImage } from "@/lib/capture/process-image";
+import "./booth.css";
 import { CameraScreen } from "./camera-screen";
 import { DetailsScreen } from "./details-screen";
 import { DoneScreen } from "./done-screen";
 import { renderCardPng } from "./render-card";
 import { TodayScreen } from "./today-screen";
+import { buzz, ConfirmSheet, primaryButton } from "./ui";
 import { useBooth } from "./use-booth";
 
 const subscribeOnline = (changed: () => void) => {
@@ -63,6 +65,7 @@ export function BoothApp() {
   const [today, setToday] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<Visit | null>(null);
   useWakeLock();
 
   const paper: Paper = storedPaper && storedPaper in PAPERS ? (storedPaper as Paper) : "a4";
@@ -107,22 +110,24 @@ export function BoothApp() {
     });
   }
 
-  async function print(current: BoothEvent, visit: Visit, how: "print" | "share") {
+  async function print(current: BoothEvent, visit: Visit | undefined, how: "print" | "share") {
     setPrinting(true);
     setMessage(null);
     try {
       const plan = printPlan(paper);
       // An A4 sheet takes everyone still waiting; otherwise just this guest.
-      const sheet = paper === "a4" && unprinted.length ? slotCards(plan, unprinted) : [visit];
+      const sheet = paper === "a4" && unprinted.length ? slotCards(plan, unprinted) : visit ? [visit] : [];
+      if (!sheet.length) return;
       const cards: Blob[] = [];
       for (const v of sheet) cards.push(await renderCardPng(current, v));
       const image = await composePrint(cards, plan);
       if (how === "print") await printImage(image, plan);
       else {
-        const result = await sharePrint(image, `polaroid-${visit.guest?.code ?? "print"}.jpg`);
+        const result = await sharePrint(image, `polaroid-${visit?.guest?.code ?? "sheet"}.jpg`);
         if (result === "cancelled") return;
         if (result === "saved") setMessage("Saved to this phone. Open it in your printer's app.");
       }
+      buzz();
       for (const v of sheet) await booth.change(v.id, (x) => ({ ...x, prints: x.prints + 1 }));
     } catch (e) {
       setMessage((e as Error).message);
@@ -153,10 +158,10 @@ export function BoothApp() {
             setOpenId(id);
             setToday(false);
           }}
-          onRemove={(v) => {
-            const warning = needsUpload(v) ? "This guest has NOT uploaded yet. Removing loses their photo and payment for good." : "Remove this guest from this phone?";
-            if (window.confirm(warning)) void booth.remove(v.id);
-          }}
+          onRemove={setRemoving}
+          waitingPrints={paper === "a4" ? Math.min(unprinted.length, printPlan("a4").slots.length) : 0}
+          printing={printing}
+          onPrintSheet={() => void print(event, undefined, "print")}
         />
       );
     }
@@ -200,11 +205,14 @@ export function BoothApp() {
   }
 
   return (
-    <main className="fixed inset-0 z-40 flex flex-col gap-3 bg-[#07070a] px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-[calc(env(safe-area-inset-top)+10px)] text-white">
+    <main className="booth fixed inset-0 z-40 flex flex-col gap-3 bg-black px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-[calc(env(safe-area-inset-top)+10px)] text-white">
       <header className="flex items-center gap-2 text-sm">
-        <a href="/dashboard" className="rounded-full border border-white/30 px-3 py-1.5" aria-label="Leave the booth">
-          ✕
-        </a>
+        {/* Offline there's nowhere to leave to. */}
+        {online ? (
+          <a href="/dashboard" className="rounded-full bg-[var(--booth-chip)] px-3 py-1.5" aria-label="Leave the booth">
+            ✕
+          </a>
+        ) : null}
         {events.length > 1 ? (
           <select
             value={event?.id}
@@ -224,17 +232,29 @@ export function BoothApp() {
         ) : (
           <span className="min-w-0 flex-1 truncate font-semibold">{event?.name ?? "Booth"}</span>
         )}
-        <span role="status" className={`shrink-0 text-xs ${online && !booth.signedOut ? "text-white/60" : "text-amber-300"}`}>
-          {booth.signedOut ? <a href="/login?next=/booth" className="underline">Sign in to upload</a> : online ? (waiting ? `${waiting} uploading` : "All saved") : `Offline · ${waiting} waiting`}
+        <span role="status" className={`shrink-0 text-xs ${online && !booth.signedOut ? "text-white/60" : "text-[var(--booth-yellow)]"}`}>
+          {booth.signedOut ? <a href="/login?next=/booth" className="underline">Sign in to upload</a> : online ? (waiting ? `${waiting} uploading` : "All saved") : `No signal · ${waiting} saved here`}
         </span>
         {event ? (
-          <button type="button" onClick={() => setToday(!today)} className="shrink-0 rounded-full border border-white/30 px-3 py-1.5">
-            Today
+          <button type="button" onClick={() => setToday(!today)} className="shrink-0 rounded-full bg-[var(--booth-chip)] px-3 py-1.5">
+            {today ? "Camera" : "Today"}
           </button>
         ) : null}
       </header>
-      {message ? <p role="alert" className="rounded-lg bg-amber-300/20 px-3 py-2 text-sm">{message}</p> : null}
+      {message ? <p role="alert" className="rounded-lg bg-[var(--booth-chip)] px-3 py-2 text-sm">{message}</p> : null}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{screen()}</div>
+      {removing ? (
+        <ConfirmSheet
+          title={needsUpload(removing) ? "Not uploaded yet" : "Remove this guest?"}
+          body={needsUpload(removing) ? "Removing them loses their photo and payment for good." : "They stay on your account. Only this phone forgets them."}
+          action="Remove"
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => {
+            void booth.remove(removing.id);
+            setRemoving(null);
+          }}
+        />
+      ) : null}
     </main>
   );
 }
@@ -244,7 +264,7 @@ function Notice({ text, href, label }: Readonly<{ text: string; href?: string; l
     <div className="m-auto flex max-w-sm flex-col items-center gap-4 text-center">
       <p>{text}</p>
       {href ? (
-        <a href={href} className="rounded-full bg-white px-6 py-3 font-semibold text-black">
+        <a href={href} className={`${primaryButton} px-6 py-3`}>
           {label}
         </a>
       ) : null}

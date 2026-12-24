@@ -10,6 +10,7 @@ import { canManage, requireStudio } from "@/lib/auth";
 import { formatInr } from "@/lib/domain/money";
 import { isDesignLocked, themeForEvent } from "@/lib/events/design";
 import { galleryDays } from "@/lib/events/form";
+import { paymentTotals } from "@/lib/booth/totals";
 import { eventCounts } from "@/lib/capture/queries";
 import { getEvent } from "@/lib/events/queries";
 import { canUnlockDesign, checkTransition, nextStatuses } from "@/lib/events/status";
@@ -41,6 +42,7 @@ async function EventView({ params }: { params: PageProps<"/dashboard/events/[eve
   const theme = themeForEvent(event);
   const locked = isDesignLocked(event.theme);
   const counts = await eventCounts(event.id);
+  const paid = await paymentTotals(event.id);
 
   const statusOptions = nextStatuses(event.status).map((to) => {
     const check = checkTransition(event.status, to, locked, event.starts_at);
@@ -70,12 +72,15 @@ async function EventView({ params }: { params: PageProps<"/dashboard/events/[eve
           </div>
           <div className="flex flex-wrap items-start gap-3">
             {event.status === "live" ? (
-              <Link
-                href={`/dashboard/events/${event.id}/capture`}
-                className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-paper hover:opacity-90"
-              >
-                Open capture
-              </Link>
+              <>
+                {/* A full page load, so the offline worker can keep the booth. */}
+                <a href="/booth" className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-paper hover:opacity-90">
+                  Open booth
+                </a>
+                <Link href={`/dashboard/events/${event.id}/capture`} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold hover:border-ink">
+                  Add SLR photos
+                </Link>
+              </>
             ) : null}
             {manager ? <StatusControls options={statusOptions} /> : null}
           </div>
@@ -90,6 +95,10 @@ async function EventView({ params }: { params: PageProps<"/dashboard/events/[eve
         <Stat label="Photos kept until" value={formatIstDate(event.gallery_expires_at)} />
       </dl>
 
+      <p className="rounded-xl bg-line/50 px-4 py-3 text-sm">
+        Host fee {formatInr(event.host_fee_paise)} · Guests paid {formatInr(paid.total)} (cash {formatInr(paid.cash)}, UPI {formatInr(paid.upi)}), from every booth phone that has uploaded.
+      </p>
+
       {!manager ? (
         <p className="rounded-xl bg-line/50 px-4 py-3 text-sm text-muted">
           You&apos;re an operator on this studio, so settings are read-only. You&apos;ll run capture at the event.
@@ -98,7 +107,7 @@ async function EventView({ params }: { params: PageProps<"/dashboard/events/[eve
 
       <Section
         title="Polaroid design"
-        description={locked ? "Locked by the couple." : "Pick a style with the couple, then lock it before the wedding."}
+        description={locked ? "Locked." : "Pick a style with the host, then lock it before the event."}
       >
         <DesignEditor
           action={saveDesign.bind(null, event.id)}
@@ -109,7 +118,7 @@ async function EventView({ params }: { params: PageProps<"/dashboard/events/[eve
         />
       </Section>
 
-      <Section title="Prints & limits" description="The couple pays for every print and courier charge in one statement.">
+      <Section title="Money & limits" description="Your host fee, the price of a print, and optional limits.">
         <PrintSettingsForm
           action={updatePrintSettings.bind(null, event.id)}
           readOnly={!manager}
@@ -117,6 +126,7 @@ async function EventView({ params }: { params: PageProps<"/dashboard/events/[eve
             print_price: paiseToRupeesInput(event.print_price_paise),
             max_copies_per_guest: event.max_copies_per_guest ? String(event.max_copies_per_guest) : "",
             budget_cap: paiseToRupeesInput(event.budget_cap_paise),
+            host_fee: event.host_fee_paise ? paiseToRupeesInput(event.host_fee_paise) : "",
           }}
         />
       </Section>
@@ -128,6 +138,7 @@ async function EventView({ params }: { params: PageProps<"/dashboard/events/[eve
           readOnly={!manager}
           startLocked={event.status !== "draft"}
           defaults={{
+            event_type: event.event_type,
             couple_names: event.couple_names,
             slug: event.slug,
             venue: event.venue ?? "",

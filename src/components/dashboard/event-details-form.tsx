@@ -1,10 +1,12 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Field, FormMessage, initialFormState, SubmitButton, TextAreaField, type FormState } from "@/components/ui/form";
+import { Field, FormMessage, initialFormState, SubmitButton, inputClass, TextAreaField, type FormState } from "@/components/ui/form";
+import { EVENT_TYPE_LABELS, EVENT_TYPES, NAME_FIELD, toEventType } from "@/lib/booth/wording";
 import { slugify } from "@/lib/domain/slug";
 
 export type EventDetailsDefaults = {
+  event_type: string;
   couple_names: string;
   slug: string;
   venue: string;
@@ -34,17 +36,28 @@ export function EventDetailsForm({ action, defaults, submitLabel, autoSlug = fal
   const [names, setNames] = useState(v.couple_names);
   const [slug, setSlug] = useState(v.slug);
   const [slugEdited, setSlugEdited] = useState(!autoSlug || Boolean(v.slug));
+  const [type, setType] = useState(toEventType(v.event_type));
   const shownSlug = slugEdited ? slug : slugify(names);
 
   return (
     <form action={formAction} className="flex flex-col gap-6" noValidate>
       <fieldset disabled={readOnly} className="grid gap-4 sm:grid-cols-2">
+        <label className="flex flex-col gap-1.5 text-sm font-medium sm:col-span-2">
+          Kind of event
+          <select name="event_type" className={inputClass} value={type} onChange={(ev) => setType(toEventType(ev.target.value))}>
+            {EVENT_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {EVENT_TYPE_LABELS[t]}
+              </option>
+            ))}
+          </select>
+        </label>
         <Field
-          label="Couple"
+          label={NAME_FIELD[type].label}
           name="couple_names"
           required
           maxLength={120}
-          placeholder="Priya & Rahul"
+          placeholder={NAME_FIELD[type].placeholder}
           value={names}
           onChange={(ev) => setNames(ev.target.value)}
           error={e.couple_names}

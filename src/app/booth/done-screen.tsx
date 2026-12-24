@@ -1,0 +1,120 @@
+"use client";
+
+import { useState } from "react";
+import { PAPERS, type Paper } from "@/lib/booth/print-plan";
+import type { BoothEvent, PaymentMethod, Visit } from "@/lib/booth/types";
+import { formatPhone, galleryUrl, whatsappLink, whatsappMessage } from "@/lib/capture/share";
+import { formatInr, rupeesToPaise } from "@/lib/domain/money";
+import { CardPreview } from "./card-preview";
+
+type Props = {
+  event: BoothEvent;
+  visit: Visit;
+  siteUrl: string;
+  paper: Paper;
+  onPaper: (paper: Paper) => void;
+  /** How many cards the next A4 sheet will carry. */
+  waiting: number;
+  printing: boolean;
+  onPrint: (how: "print" | "share") => void;
+  onPay: (method: PaymentMethod, amountPaise: number) => void;
+  onUndoPay: () => void;
+  onSent: () => void;
+  onNext: () => void;
+};
+
+const secondary = "rounded-full border border-white/30 px-5 py-3 text-sm font-semibold disabled:opacity-40";
+
+function uploadState(visit: Visit): string {
+  if (visit.error) return `Not uploaded: ${visit.error}`;
+  if (visit.guest && visit.photo.uploaded) return `Uploaded · code ${visit.guest.code}`;
+  return "Saved on this phone. It uploads when there's signal.";
+}
+
+/** Print, take the money, send the link. */
+export function DoneScreen({ event, visit, siteUrl, paper, onPaper, waiting, printing, onPrint, onPay, onUndoPay, onSent, onNext }: Readonly<Props>) {
+  const [amount, setAmount] = useState(event.printPricePaise ? String(event.printPricePaise / 100) : "");
+  const paid = visit.payment && !visit.payment.voided ? visit.payment : null;
+  const paise = rupeesToPaise(amount);
+  const link = visit.guest && visit.photo.uploaded ? galleryUrl(siteUrl, visit.guest.accessToken) : null;
+
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-5 overflow-y-auto">
+      <CardPreview event={event} visit={visit} className="w-40 shrink-0 shadow-2xl" />
+      <p className="text-center text-sm text-white/80">
+        {visit.name || formatPhone(visit.phone)}
+        <span role="status" className={`mt-1 block ${visit.error ? "text-red-300" : ""}`}>
+          {uploadState(visit)}
+        </span>
+      </p>
+
+      <section className="w-full rounded-2xl bg-white/10 p-4">
+        <label className="flex items-center justify-between gap-3 text-sm">
+          Paper
+          <select value={paper} onChange={(e) => onPaper(e.target.value as Paper)} className="rounded-lg bg-black px-3 py-2">
+            {Object.entries(PAPERS).map(([id, p]) => (
+              <option key={id} value={id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="mt-3 flex gap-2">
+          <button type="button" disabled={printing} onClick={() => onPrint("print")} className="flex-1 rounded-full bg-white py-3 font-semibold text-black disabled:opacity-40">
+            {printing ? "Preparing…" : paper === "a4" && waiting ? `Print sheet (${waiting} waiting)` : visit.prints ? "Print again" : "Print"}
+          </button>
+          <button type="button" disabled={printing} onClick={() => onPrint("share")} className={secondary}>
+            Printer app
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-white/60">In the print box, pick the same paper size at 100%. If it looks wrong, use Printer app.</p>
+      </section>
+
+      <section className="w-full rounded-2xl bg-white/10 p-4">
+        {paid ? (
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-semibold">
+              Paid {formatInr(paid.amountPaise)} by {paid.method === "upi" ? "UPI" : "cash"} ✓
+            </p>
+            <button type="button" onClick={onUndoPay} className="text-sm underline">
+              Undo
+            </button>
+          </div>
+        ) : (
+          <>
+            <label className="flex items-center justify-between gap-3 text-sm">
+              Amount (₹)
+              <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-32 rounded-lg bg-black px-3 py-2 text-right text-lg" />
+            </label>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" disabled={!paise} onClick={() => paise && onPay("cash", paise)} className={secondary}>
+                Paid cash
+              </button>
+              <button type="button" disabled={!paise} onClick={() => paise && onPay("upi", paise)} className={secondary}>
+                Paid UPI
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+
+      {link ? (
+        <a
+          href={whatsappLink(visit.phone, whatsappMessage({ guestName: visit.name || null, coupleNames: event.name, url: link, expiresAt: event.galleryExpiresAt, eventType: event.type }))}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={onSent}
+          className="w-full rounded-full bg-[#25D366] py-3 text-center font-semibold text-[#073b1d]"
+        >
+          {visit.linkSentAt ? "Send on WhatsApp again" : "Send on WhatsApp"}
+        </a>
+      ) : (
+        <p className="text-center text-xs text-white/60">The WhatsApp link appears once this photo has uploaded. You can send it later from Today.</p>
+      )}
+
+      <button type="button" onClick={onNext} className="w-full shrink-0 rounded-full border border-white py-4 text-lg font-semibold">
+        Next guest
+      </button>
+    </div>
+  );
+}

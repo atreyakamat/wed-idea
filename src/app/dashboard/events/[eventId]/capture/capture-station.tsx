@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { PolaroidCard } from "@/components/polaroid/polaroid-card";
+import type { EventType } from "@/lib/booth/wording";
 import { Field, inputClass } from "@/components/ui/form";
 import { photoPaths } from "@/lib/capture/photos";
 import { processImage } from "@/lib/capture/process-image";
@@ -26,6 +27,7 @@ type Props = {
   eventId: string;
   organizationId: string;
   coupleNames: string;
+  eventType: EventType;
   galleryExpiresAt: string;
   siteUrl: string;
   design: Design;
@@ -35,7 +37,7 @@ type Props = {
 const initialState: StartGuestState = { error: null };
 const UPLOADS_AT_ONCE = 2;
 
-export function CaptureStation({ eventId, organizationId, coupleNames, galleryExpiresAt, siteUrl, design, recentGuests }: Readonly<Props>) {
+export function CaptureStation({ eventId, organizationId, coupleNames, eventType, galleryExpiresAt, siteUrl, design, recentGuests }: Readonly<Props>) {
   const router = useRouter();
   const start = useMemo(() => startGuest.bind(null, eventId), [eventId]);
   const [state, formAction, starting] = useActionState(start, initialState);
@@ -129,7 +131,7 @@ export function CaptureStation({ eventId, organizationId, coupleNames, galleryEx
   const busy = shots.some((s) => s.status === "processing" || s.status === "uploading");
   const totalPhotos = guest.photoCount + doneCount;
   const link = galleryUrl(siteUrl, guest.accessToken);
-  const message = whatsappMessage({ guestName: guest.name, coupleNames, url: link, expiresAt: galleryExpiresAt });
+  const message = whatsappMessage({ guestName: guest.name, coupleNames, url: link, expiresAt: galleryExpiresAt, eventType });
 
   return (
     <div className="flex flex-col gap-6">

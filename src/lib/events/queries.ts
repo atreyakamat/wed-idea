@@ -19,10 +19,12 @@ export type EventRow = {
   max_copies_per_guest: number | null;
   budget_cap_paise: number | null;
   backdrop_brief: string | null;
+  event_type: string;
+  host_fee_paise: number;
 };
 
 const EVENT_COLUMNS =
-  "id, organization_id, slug, couple_names, venue, starts_at, ends_at, orders_open_at, orders_close_at, gallery_expires_at, status, theme, print_price_paise, max_copies_per_guest, budget_cap_paise, backdrop_brief";
+  "id, organization_id, slug, couple_names, venue, starts_at, ends_at, orders_open_at, orders_close_at, gallery_expires_at, status, theme, print_price_paise, max_copies_per_guest, budget_cap_paise, backdrop_brief, event_type, host_fee_paise";
 
 /** The studio's events, newest wedding first. RLS also limits rows to members. */
 export async function listEvents(studioId: string): Promise<EventRow[]> {

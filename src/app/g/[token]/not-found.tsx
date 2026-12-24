@@ -7,7 +7,7 @@ export default function GalleryNotFound() {
       <h1 className="mt-3 font-display text-4xl italic">We couldn&apos;t find these polaroids</h1>
       <p className="mt-4 text-muted">
         Check that you opened the full link from your WhatsApp message. If it still doesn&apos;t work, ask the photo team at the
-        wedding to send it again.
+        event to send it again.
       </p>
     </div>
   );

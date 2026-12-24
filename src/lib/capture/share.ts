@@ -1,4 +1,5 @@
 // Guest gallery links and the WhatsApp message that carries them.
+import { occasion, type EventType } from "@/lib/booth/wording";
 
 export const GUEST_TOKEN_PATTERN = /^[0-9a-f]{48}$/;
 
@@ -15,15 +16,17 @@ export function whatsappMessage({
   coupleNames,
   url,
   expiresAt,
+  eventType = "wedding",
 }: {
   guestName: string | null;
   coupleNames: string;
   url: string;
   expiresAt: string;
+  eventType?: EventType;
 }): string {
   const greeting = guestName?.trim() ? `Hi ${guestName.trim().split(/\s+/)[0]}!` : "Hi!";
   return [
-    `${greeting} Your polaroids from ${coupleNames}'s wedding are ready 📸`,
+    `${greeting} Your polaroids from ${occasion(eventType, coupleNames)} are ready 📸`,
     "",
     url,
     "",

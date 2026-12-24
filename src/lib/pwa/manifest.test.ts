@@ -4,11 +4,11 @@ import { APP_COLOR, APP_START_URL, buildManifest } from "./manifest";
 describe("install manifest", () => {
   const manifest = buildManifest();
 
-  it("is named Wedding Pola and opens the camera full screen", () => {
+  it("is named Wedding Pola and opens the booth full screen", () => {
     expect(manifest.name).toBe("Wedding Pola");
     expect(manifest.short_name).toBe("Wedding Pola");
-    expect(manifest.start_url).toBe("/camera");
-    expect(APP_START_URL).toBe("/camera");
+    expect(manifest.start_url).toBe("/booth");
+    expect(APP_START_URL).toBe("/booth");
     expect(manifest.display).toBe("standalone");
     expect(manifest.scope).toBe("/");
   });

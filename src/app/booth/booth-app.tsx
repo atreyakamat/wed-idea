@@ -75,6 +75,17 @@ export function BoothApp() {
   const waiting = booth.visits.filter(needsUpload).length;
   const unprinted = mine.filter((v) => v.status === "ready" && !v.prints).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
+  // Draw one card while there's signal, so the print fonts are already on the
+  // phone when there isn't. The result is thrown away.
+  const warmId = event?.id;
+  useEffect(() => {
+    if (!event || !navigator.serviceWorker) return;
+    const blank = { id: "warm-up", photo: { full: new Blob() } } as Visit;
+    void navigator.serviceWorker.ready.then(() => renderCardPng(event, blank)).catch(() => undefined);
+    // Once per event, not on every refresh of the same one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [warmId]);
+
   async function takePhoto(current: BoothEvent, file: File) {
     const processed = await processImage(file);
     URL.revokeObjectURL(processed.previewUrl);

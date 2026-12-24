@@ -65,7 +65,7 @@ export function BoothApp() {
   const [message, setMessage] = useState<string | null>(null);
   useWakeLock();
 
-  const paper: Paper = storedPaper && storedPaper in PAPERS ? (storedPaper as Paper) : "postcard";
+  const paper: Paper = storedPaper && storedPaper in PAPERS ? (storedPaper as Paper) : "a4";
   const events = booth.config?.events ?? [];
   const event: BoothEvent | undefined = events.find((e) => e.id === eventId) ?? events[0];
   const mine = event ? booth.visits.filter((v) => v.eventId === event.id) : [];

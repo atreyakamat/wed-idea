@@ -4,9 +4,9 @@ import { A4_HEIGHT_MM, A4_WIDTH_MM, computeSheetLayout, type SheetSlot } from "@
 import { CARD_HEIGHT_MM, CARD_WIDTH_MM } from "@/lib/polaroid/types";
 
 export const PAPERS = {
+  a4: { label: "A4 sheet, 10 minis", widthMm: A4_WIDTH_MM, heightMm: A4_HEIGHT_MM },
   postcard: { label: "Postcard, 2 minis", widthMm: 100, heightMm: 148 },
   card: { label: "Card size, 1 mini", widthMm: CARD_WIDTH_MM, heightMm: CARD_HEIGHT_MM },
-  a4: { label: "A4 sheet, 10 minis", widthMm: A4_WIDTH_MM, heightMm: A4_HEIGHT_MM },
 } as const;
 
 export type Paper = keyof typeof PAPERS;

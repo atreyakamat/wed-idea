@@ -186,6 +186,7 @@ export function BoothApp() {
           event={event}
           visit={open}
           siteUrl={booth.config!.siteUrl}
+          online={online}
           paper={paper}
           onPaper={setPaper}
           waiting={Math.min(unprinted.length, printPlan("a4").slots.length)}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mmToPx, printPlan } from "./print-plan";
+import { mmToPx, printPlan, slotCards } from "./print-plan";
 
 describe("printPlan", () => {
   it("fits two full-size minis on a postcard, inside the paper and apart", () => {
@@ -17,6 +17,13 @@ describe("printPlan", () => {
 
   it("fills a card sheet with one mini and no cut marks", () => {
     expect(printPlan("card")).toMatchObject({ slots: [{ x: 0, y: 0, w: 54, h: 86 }], cutsX: [], cutsY: [] });
+  });
+
+  it("fits ten minis on A4, one per waiting guest", () => {
+    const plan = printPlan("a4");
+    expect(plan.slots).toHaveLength(10);
+    expect(slotCards(plan, ["a", "b", "c"])).toEqual(["a", "b", "c"]);
+    expect(slotCards(printPlan("postcard"), ["a", "b"])).toEqual(["a", "a"]);
   });
 
   it("works at 300 dpi", () => {

@@ -1,6 +1,6 @@
 // Browser-only: draws the print as one image, then prints or shares it.
 import { saveBlob } from "@/lib/gallery/export-polaroid";
-import { mmToPx, type PrintPlan } from "./print-plan";
+import { mmToPx, slotCards, type PrintPlan } from "./print-plan";
 
 const MARK_GAP_MM = 1;
 
@@ -40,9 +40,9 @@ function drawCutMarks(ctx: CanvasRenderingContext2D, plan: PrintPlan) {
   ctx.stroke();
 }
 
-/** One JPEG the size of the paper, with the same card in every slot. */
-export async function composePrint(card: Blob, plan: PrintPlan): Promise<Blob> {
-  const img = await loadImage(card);
+/** One JPEG the size of the paper, filled as slotCards() says. */
+export async function composePrint(cards: Blob[], plan: PrintPlan): Promise<Blob> {
+  const images = await Promise.all(cards.map(loadImage));
   const canvas = document.createElement("canvas");
   canvas.width = mmToPx(plan.widthMm);
   canvas.height = mmToPx(plan.heightMm);
@@ -51,7 +51,8 @@ export async function composePrint(card: Blob, plan: PrintPlan): Promise<Blob> {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingQuality = "high";
-  for (const s of plan.slots) {
+  for (const [i, img] of slotCards(plan, images).entries()) {
+    const s = plan.slots[i];
     ctx.save();
     ctx.translate(mmToPx(s.x), mmToPx(s.y));
     if (s.rotated) {

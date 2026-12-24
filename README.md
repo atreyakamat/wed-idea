@@ -19,6 +19,19 @@ Guests are photographed at a custom backdrop and get a private gallery link on W
 5. **The guest** opens their private link (`/g/<token>`). They see their photos in the couple's polaroid design until the gallery expires, and can save each one as a 300 dpi PNG or download the original.
 6. **After the event**, prints are made in batches on A4 sheets, couriered, and the couple gets one statement for prints plus courier. *(Print ordering coming next.)*
 
+## The booth
+
+`/booth` is the full-screen booth for selling in person, and what the installed app opens. Sign in once, go live on an event, then open it.
+
+1. Live camera inside the event's polaroid frame, a countdown, and retake.
+2. The guest's WhatsApp number and consent.
+3. Print two minis on a postcard, one on a card-size sheet, or up to ten guests on A4, through the phone's print box or the printer maker's app.
+4. Mark them paid by cash or UPI. **Today** shows what this phone has taken.
+
+Photos, numbers and payments are saved on the phone first and upload when there's signal, so the booth keeps working offline. Uploaded guests are dropped from the phone after 7 days. An event must still be live for new guests to upload, so close it only once **Today** shows everyone uploaded.
+
+Set the kind of event (wedding, birthday, pop-up, other) when you create it, and your host fee and price per print on the event page.
+
 ## Stack
 
 - Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, Motion

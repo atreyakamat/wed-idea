@@ -17,7 +17,7 @@ export default function DashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-4xl italic">Events</h1>
-          <p className="mt-1 text-sm text-muted">Each wedding gets its own design, order window and guest gallery.</p>
+          <p className="mt-1 text-sm text-muted">Each event gets its own design, order window and guest gallery.</p>
         </div>
         <Suspense fallback={null}>
           <NewEventButton />
@@ -49,7 +49,7 @@ async function EventList() {
       <div className="mt-8 rounded-3xl border border-dashed border-line px-6 py-16 text-center">
         <p className="font-display text-2xl italic">No events yet</p>
         <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
-          Create your first wedding, pick its polaroid design, and you&apos;re ready for the backdrop.
+          Create your first event, pick its polaroid design, and you&apos;re ready for the backdrop.
         </p>
         {canManage(studio.role) ? (
           <Link href="/dashboard/events/new" className="mt-6 inline-block rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-paper">

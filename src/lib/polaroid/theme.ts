@@ -16,7 +16,7 @@ export const eventThemeSchema = z.object({
     .partial()
     .default({}),
   text: z.object({
-    names: z.string().trim().min(1, "Add the couple's names").max(40),
+    names: z.string().trim().min(1, "Add the names").max(40),
     date: z.string().trim().min(1, "Add the date").max(24),
     place: z.string().trim().max(30).optional(),
   }),

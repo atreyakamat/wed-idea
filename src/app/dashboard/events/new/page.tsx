@@ -9,6 +9,7 @@ import { createEvent } from "../actions";
 export const metadata = { title: "New event" };
 
 const EMPTY = {
+  event_type: "wedding",
   couple_names: "",
   slug: "",
   venue: "",

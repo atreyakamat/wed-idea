@@ -105,13 +105,13 @@ describe("print settings form", () => {
   it("parses rupees into paise and blank limits into none", () => {
     expect(parsePrintSettings(form({ print_price: "49", max_copies_per_guest: "", budget_cap: "" }))).toEqual({
       ok: true,
-      data: { print_price_paise: 4900, max_copies_per_guest: null, budget_cap_paise: null },
+      data: { print_price_paise: 4900, max_copies_per_guest: null, budget_cap_paise: null, host_fee_paise: 0 },
     });
   });
 
   it("accepts limits", () => {
     const result = parsePrintSettings(form({ print_price: "49.50", max_copies_per_guest: "5", budget_cap: "15,000" }));
-    expect(result).toEqual({ ok: true, data: { print_price_paise: 4950, max_copies_per_guest: 5, budget_cap_paise: 1500000 } });
+    expect(result).toEqual({ ok: true, data: { print_price_paise: 4950, max_copies_per_guest: 5, budget_cap_paise: 1500000, host_fee_paise: 0 } });
   });
 
   it("rejects bad amounts", () => {

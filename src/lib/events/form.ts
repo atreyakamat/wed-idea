@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidSlug } from "@/lib/domain/slug";
+import { toEventType, type EventType } from "@/lib/booth/wording";
 import { rupeesToPaise } from "@/lib/domain/money";
 import { istInputToIso } from "./time";
 
@@ -21,6 +22,7 @@ function read(formData: FormData, names: readonly string[]): Record<string, stri
 // ---------------------------------------------------------------------------
 
 export const DETAIL_FIELDS = [
+  "event_type",
   "couple_names",
   "slug",
   "venue",
@@ -33,6 +35,7 @@ export const DETAIL_FIELDS = [
 ] as const;
 
 export type EventDetails = {
+  event_type: EventType;
   couple_names: string;
   slug: string;
   venue: string | null;
@@ -45,7 +48,7 @@ export type EventDetails = {
 };
 
 const detailsShape = z.object({
-  couple_names: z.string().min(1, "Add the couple's names").max(120, "Keep it under 120 characters"),
+  couple_names: z.string().min(1, "Add a name for the event").max(120, "Keep it under 120 characters"),
   slug: z.string().refine(isValidSlug, "Use 3–60 lowercase letters, numbers and single dashes"),
   venue: z.string().max(160, "Keep it under 160 characters"),
   gallery_days: z.coerce
@@ -102,6 +105,7 @@ export function parseEventDetails(formData: FormData): ParseResult<EventDetails>
   return {
     ok: true,
     data: {
+      event_type: toEventType(values.event_type),
       couple_names: parsed.data.couple_names,
       slug: parsed.data.slug,
       venue: parsed.data.venue || null,
@@ -124,12 +128,13 @@ export function galleryDays(endsAt: string, galleryExpiresAt: string): number {
 // Prints and limits
 // ---------------------------------------------------------------------------
 
-export const PRINT_FIELDS = ["print_price", "max_copies_per_guest", "budget_cap"] as const;
+export const PRINT_FIELDS = ["print_price", "max_copies_per_guest", "budget_cap", "host_fee"] as const;
 
 export type PrintSettings = {
   print_price_paise: number;
   max_copies_per_guest: number | null;
   budget_cap_paise: number | null;
+  host_fee_paise: number;
 };
 
 const MAX_PRINT_PRICE_PAISE = 100_000; // Rs 1,000 per print is a sanity ceiling.
@@ -155,6 +160,9 @@ export function parsePrintSettings(formData: FormData): ParseResult<PrintSetting
     if (cap === null || cap === 0) fieldErrors.budget_cap = "Enter an amount like 15000, or leave blank for no cap";
   }
 
-  if (Object.keys(fieldErrors).length || price === null) return { ok: false, fieldErrors, values };
-  return { ok: true, data: { print_price_paise: price, max_copies_per_guest: maxCopies, budget_cap_paise: cap } };
+  const hostFee = rupeesToPaise(values.host_fee || "0");
+  if (hostFee === null) fieldErrors.host_fee = "Enter an amount like 5000";
+
+  if (Object.keys(fieldErrors).length || price === null || hostFee === null) return { ok: false, fieldErrors, values };
+  return { ok: true, data: { print_price_paise: price, max_copies_per_guest: maxCopies, budget_cap_paise: cap, host_fee_paise: hostFee } };
 }

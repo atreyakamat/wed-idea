@@ -47,7 +47,7 @@ async function Gallery({ params }: Readonly<{ params: PageProps<"/g/[token]">["p
         <p className="font-display text-lg italic text-accent">{gallery.coupleNames}</p>
         <h1 className="mt-3 font-display text-4xl italic">These polaroids have gone</h1>
         <p className="mt-4 text-muted">
-          Photos from this wedding were available until {formatIstDate(gallery.expiredAt)} and are no longer available, to keep
+          Photos from this event were available until {formatIstDate(gallery.expiredAt)} and are no longer available, to keep
           everyone&apos;s photos private.
         </p>
       </div>

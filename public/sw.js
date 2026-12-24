@@ -1,11 +1,11 @@
 /*
- * Wedding Pola offline worker. It caches the camera page and the site's static files so the camera
- * opens with no signal. It never caches anything that depends on a signed-in session or the
+ * Wedding Pola offline worker. It caches the booth and camera pages and the site's static files so
+ * both open with no signal. Those two pages hold no personal data. It never caches anything that depends on a signed-in session or the
  * database: dashboards, the API, auth, and any response that sets a cookie go straight to the network.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = `wedding-pola-${VERSION}`;
-const CAMERA = "/camera";
+const SHELLS = ["/booth", "/camera"];
 const ICONS = ["/icons/icon-192.png", "/icons/icon-512.png"];
 const STATIC_PREFIX = "/_next/static/";
 
@@ -17,15 +17,16 @@ function storable(response) {
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    const wanted = new Set([CAMERA, ...ICONS]);
-    // Read the camera page to learn the exact hashed JS and CSS files it loads, then keep them too.
-    const page = await fetch(CAMERA, { cache: "no-store" }).catch(() => null);
-    if (page && page.ok) {
+    const wanted = new Set(ICONS);
+    // Read each app page to learn the exact hashed JS and CSS files it loads, then keep them too.
+    for (const shell of SHELLS) {
+      const page = await fetch(shell, { cache: "no-store" }).catch(() => null);
+      if (!page || !page.ok) continue;
       const html = await page.clone().text();
       for (const match of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)) wanted.add(match[1]);
-      if (storable(page)) await cache.put(CAMERA, page.clone());
+      if (storable(page)) await cache.put(shell, page.clone());
     }
-    await Promise.all([...wanted].filter((url) => url !== CAMERA).map(async (url) => {
+    await Promise.all([...wanted].map(async (url) => {
       const res = await fetch(url, { cache: "no-store" }).catch(() => null);
       if (storable(res)) await cache.put(url, res.clone());
     }));
@@ -75,7 +76,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request));
     return;
   }
-  if (url.pathname === CAMERA) {
+  if (SHELLS.includes(url.pathname)) {
     event.respondWith(staleWhileRevalidate(request));
     return;
   }

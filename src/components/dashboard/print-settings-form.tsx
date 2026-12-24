@@ -5,7 +5,7 @@ import { Field, FormMessage, initialFormState, SubmitButton, type FormState } fr
 
 type Props = {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
-  defaults: { print_price: string; max_copies_per_guest: string; budget_cap: string };
+  defaults: { print_price: string; max_copies_per_guest: string; budget_cap: string; host_fee: string };
   readOnly?: boolean;
 };
 
@@ -24,7 +24,7 @@ export function PrintSettingsForm({ action, defaults, readOnly = false }: Props)
           required
           defaultValue={v.print_price}
           error={e.print_price}
-          hint="What the couple pays per copy."
+          hint="What one print costs. The booth fills this in."
         />
         <Field
           label="Max copies per guest"
@@ -44,6 +44,14 @@ export function PrintSettingsForm({ action, defaults, readOnly = false }: Props)
           defaultValue={v.budget_cap}
           error={e.budget_cap}
           hint="Prints + courier. Blank = no cap."
+        />
+        <Field
+          label="Host fee (₹)"
+          name="host_fee"
+          inputMode="decimal"
+          defaultValue={v.host_fee}
+          error={e.host_fee}
+          hint="What the host pays you for the booth."
         />
       </fieldset>
       <FormMessage state={state} />

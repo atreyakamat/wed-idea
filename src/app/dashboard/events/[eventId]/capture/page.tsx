@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { toEventType } from "@/lib/booth/wording";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { requireStudio } from "@/lib/auth";
 import { listRecentGuests } from "@/lib/capture/queries";
@@ -84,6 +85,7 @@ async function Capture({ params }: Readonly<{ params: PageProps<"/dashboard/even
         eventId={event.id}
         organizationId={event.organization_id}
         coupleNames={event.couple_names}
+        eventType={toEventType(event.event_type)}
         galleryExpiresAt={event.gallery_expires_at}
         siteUrl={publicEnv().NEXT_PUBLIC_SITE_URL}
         design={{ template, palette, text, filterId }}

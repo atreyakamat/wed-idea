@@ -60,7 +60,7 @@ export function CameraScreen({ event, onPhoto }: Readonly<{ event: BoothEvent; o
     };
   }, [facing]);
 
-  async function use(file: () => Promise<File>) {
+  async function keep(file: () => Promise<File>) {
     setBusy(true);
     setError(null);
     try {
@@ -78,10 +78,10 @@ export function CameraScreen({ event, onPhoto }: Readonly<{ event: BoothEvent; o
       if (count > 1) return setCount(count - 1);
       setCount(null);
       const source = video.current;
-      if (source) void use(() => grabFrame(source));
+      if (source) void keep(() => grabFrame(source));
     }, 1000);
     return () => clearTimeout(timer);
-    // `use` only reads the latest props and state setters.
+    // `keep` only reads the latest props and state setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count]);
 
@@ -144,7 +144,7 @@ export function CameraScreen({ event, onPhoto }: Readonly<{ event: BoothEvent; o
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (file) void use(async () => file);
+          if (file) void keep(async () => file);
         }}
       />
     </div>

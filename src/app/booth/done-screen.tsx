@@ -6,6 +6,7 @@ import type { BoothEvent, PaymentMethod, Visit } from "@/lib/booth/types";
 import { formatPhone, galleryUrl, whatsappLink, whatsappMessage } from "@/lib/capture/share";
 import { formatInr, rupeesToPaise } from "@/lib/domain/money";
 import { CardPreview } from "./card-preview";
+import { buzz, panel, primaryButton, quietButton, Steps } from "./ui";
 
 type Props = {
   event: BoothEvent;
@@ -23,7 +24,7 @@ type Props = {
   onNext: () => void;
 };
 
-const secondary = "rounded-full border border-white/30 px-5 py-3 text-sm font-semibold disabled:opacity-40";
+const secondary = `${quietButton} border border-white/20 px-5 py-3 text-sm`;
 
 function uploadState(visit: Visit): string {
   if (visit.error) return `Not uploaded: ${visit.error}`;
@@ -39,16 +40,17 @@ export function DoneScreen({ event, visit, siteUrl, paper, onPaper, waiting, pri
   const link = visit.guest && visit.photo.uploaded ? galleryUrl(siteUrl, visit.guest.accessToken) : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-5 overflow-y-auto">
+    <div className="booth-in mx-auto flex w-full max-w-md flex-col items-center gap-4">
+      <Steps current={2} />
       <CardPreview event={event} visit={visit} className="w-40 shrink-0 shadow-2xl" />
       <p className="text-center text-sm text-white/80">
         {visit.name || formatPhone(visit.phone)}
-        <span role="status" className={`mt-1 block ${visit.error ? "text-red-300" : ""}`}>
+        <span role="status" className={`mt-1 block ${visit.error ? "text-[var(--booth-red)]" : ""}`}>
           {uploadState(visit)}
         </span>
       </p>
 
-      <section className="w-full rounded-2xl bg-white/10 p-4">
+      <section className={panel}>
         <label className="flex items-center justify-between gap-3 text-sm">
           Paper
           <select value={paper} onChange={(e) => onPaper(e.target.value as Paper)} className="rounded-lg bg-black px-3 py-2">
@@ -60,7 +62,7 @@ export function DoneScreen({ event, visit, siteUrl, paper, onPaper, waiting, pri
           </select>
         </label>
         <div className="mt-3 flex gap-2">
-          <button type="button" disabled={printing} onClick={() => onPrint("print")} className="flex-1 rounded-full bg-white py-3 font-semibold text-black disabled:opacity-40">
+          <button type="button" disabled={printing} onClick={() => onPrint("print")} className={`${primaryButton} flex-1 py-4 text-lg`}>
             {printing ? "Preparing…" : paper === "a4" && waiting ? `Print sheet (${waiting} waiting)` : visit.prints ? "Print again" : "Print"}
           </button>
           <button type="button" disabled={printing} onClick={() => onPrint("share")} className={secondary}>
@@ -70,7 +72,7 @@ export function DoneScreen({ event, visit, siteUrl, paper, onPaper, waiting, pri
         <p className="mt-2 text-xs text-white/60">In the print box, pick the same paper size at 100%. If it looks wrong, use Printer app.</p>
       </section>
 
-      <section className="w-full rounded-2xl bg-white/10 p-4">
+      <section className={panel}>
         {paid ? (
           <div className="flex items-center justify-between gap-3">
             <p className="font-semibold">
@@ -87,10 +89,14 @@ export function DoneScreen({ event, visit, siteUrl, paper, onPaper, waiting, pri
               <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-32 rounded-lg bg-black px-3 py-2 text-right text-lg" />
             </label>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" disabled={!paise} onClick={() => paise && onPay("cash", paise)} className={secondary}>
+              <button type="button" disabled={!paise} onClick={() => {
+                if (paise) { buzz(); onPay("cash", paise); }
+              }} className={secondary}>
                 Paid cash
               </button>
-              <button type="button" disabled={!paise} onClick={() => paise && onPay("upi", paise)} className={secondary}>
+              <button type="button" disabled={!paise} onClick={() => {
+                if (paise) { buzz(); onPay("upi", paise); }
+              }} className={secondary}>
                 Paid UPI
               </button>
             </div>
@@ -112,7 +118,7 @@ export function DoneScreen({ event, visit, siteUrl, paper, onPaper, waiting, pri
         <p className="text-center text-xs text-white/60">The WhatsApp link appears once this photo has uploaded. You can send it later from Today.</p>
       )}
 
-      <button type="button" onClick={onNext} className="w-full shrink-0 rounded-full border border-white py-4 text-lg font-semibold">
+      <button type="button" onClick={onNext} className="w-full shrink-0 rounded-full border-2 border-[var(--booth-yellow)] py-4 text-lg font-semibold text-[var(--booth-yellow)]">
         Next guest
       </button>
     </div>

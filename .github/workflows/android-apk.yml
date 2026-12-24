@@ -1,8 +1,9 @@
 name: Android APK
 
-# Builds a debug APK of the wed-idea Android wrapper (mobile/), which opens the
-# live studio site. Run it from the Actions tab (Run workflow) and set WED_IDEA_URL,
-# or push a tag like apk-v0.1.0. The APK is attached to the run.
+# Builds a debug APK of the booth app (mobile/), which opens /booth on the live
+# site. Runs on pull requests that change the app, from the Actions tab (Run
+# workflow), or on a tag like apk-v0.1.0. The APK is attached to the run.
+# Each run signs with its own throwaway debug key.
 
 on:
   workflow_dispatch:
@@ -13,6 +14,9 @@ on:
         type: string
   push:
     tags: ["apk-v*"]
+  # A test build whenever a pull request changes the app.
+  pull_request:
+    paths: ["mobile/**", ".github/workflows/android-apk.yml"]
 
 permissions:
   contents: read
@@ -22,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      WED_IDEA_URL: ${{ inputs.site_url || vars.WED_IDEA_URL }}
+      WED_IDEA_URL: ${{ inputs.site_url || vars.WED_IDEA_URL || 'https://wedding-pola.netlify.app' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,7 +36,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      # The runner already has the Android SDK (ANDROID_HOME).
       - name: Install wrapper dependencies
         working-directory: mobile
         run: npm install --no-audit --no-fund

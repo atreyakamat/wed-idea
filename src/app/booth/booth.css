@@ -1,0 +1,45 @@
+/* The booth wears Pixi's "Film Lab" colours: espresso, film-box yellow, cherry red.
+   Inside it "white" is warm ivory and "black" is espresso. */
+.booth {
+  --color-white: #f4ece0;
+  --color-black: #1e1916;
+  --booth-yellow: #f2b544;
+  --booth-red: #e06a5c;
+  --booth-chip: #2e2723;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.booth button,
+.booth a {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms;
+}
+.booth button:not(:disabled):active,
+.booth a:active {
+  transform: scale(0.97);
+}
+.booth-in {
+  animation: booth-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.booth-flash {
+  animation: booth-flash 450ms ease-out both;
+}
+@keyframes booth-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes booth-flash {
+  from {
+    opacity: 0.95;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .booth * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

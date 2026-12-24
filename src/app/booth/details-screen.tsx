@@ -5,8 +5,9 @@ import type { BoothEvent, Visit } from "@/lib/booth/types";
 import { normalizePhone } from "@/lib/domain/phone";
 import { formatIstDate } from "@/lib/events/time";
 import { CardPreview } from "./card-preview";
+import { primaryButton, quietButton, Steps } from "./ui";
 
-const input = "w-full rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-lg outline-none focus:border-white";
+const input = "w-full rounded-2xl border border-white/20 bg-[var(--booth-chip)] px-4 py-3 text-xl outline-none focus:border-[var(--booth-yellow)]";
 
 /** The shot, then the guest's number and consent. */
 export function DetailsScreen({
@@ -32,16 +33,17 @@ export function DetailsScreen({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center gap-5 overflow-y-auto">
+    <div className="booth-in mx-auto flex w-full max-w-md flex-col items-center gap-4">
+      <Steps current={1} />
       <CardPreview event={event} visit={visit} className="w-52 shrink-0 shadow-2xl" />
-      <button type="button" onClick={onRetake} className="rounded-full border border-white/30 px-6 py-2.5 text-sm font-semibold">
+      <button type="button" onClick={onRetake} className={`${quietButton} px-6 py-2.5 text-sm`}>
         Retake
       </button>
       <form onSubmit={submit} noValidate className="flex w-full flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           Guest&apos;s WhatsApp number
           <input className={input} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98123 45678" />
-          {errors.phone ? <span className="text-red-300">{errors.phone}</span> : null}
+          {errors.phone ? <span className="text-[var(--booth-red)]">{errors.phone}</span> : null}
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Name (optional)
@@ -54,11 +56,11 @@ export function DetailsScreen({
             <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
               Privacy
             </a>
-            {errors.consent ? <span className="mt-1 block text-red-300">{errors.consent}</span> : null}
+            {errors.consent ? <span className="mt-1 block text-[var(--booth-red)]">{errors.consent}</span> : null}
           </span>
         </label>
-        <button type="submit" className="rounded-full bg-white py-4 text-lg font-semibold text-black">
-          Save and print
+        <button type="submit" className={`${primaryButton} py-4 text-lg`}>
+          Save guest
         </button>
       </form>
     </div>

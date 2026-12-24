@@ -30,6 +30,8 @@ Guests are photographed at a custom backdrop and get a private gallery link on W
 
 Photos, numbers and payments are saved on the phone first and upload when there's signal, so the booth keeps working offline. Uploaded guests are dropped from the phone after 7 days. An event must still be live for new guests to upload, so close it only once **Today** shows everyone uploaded.
 
+**Android app.** `mobile/` wraps the booth with native printing and sharing. The **Android APK** action builds a debug APK. Each build has a different debug signature, so uninstall the old one first, and only once **Today** shows everyone uploaded. To print on an Epson, install Epson Print Enabler from the Play Store.
+
 Set the kind of event (wedding, birthday, pop-up, other) when you create it, and your host fee and price per print on the event page.
 
 ## Stack

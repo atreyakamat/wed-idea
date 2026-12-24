@@ -1,5 +1,6 @@
 // Browser-only: draws the print as one image, then prints or shares it.
 import { saveBlob } from "@/lib/gallery/export-polaroid";
+import { nativePrint, toBase64 } from "./native";
 import { mmToPx, slotCards, type PrintPlan } from "./print-plan";
 
 const MARK_GAP_MM = 1;
@@ -74,6 +75,8 @@ const PRINT_ID = "booth-print";
 
 /** Opens the phone's print dialog with only the print image, at paper size. */
 export async function printImage(image: Blob, plan: PrintPlan): Promise<void> {
+  const native = nativePrint();
+  if (native) return native.print({ data: await toBase64(image), widthMm: plan.widthMm, heightMm: plan.heightMm });
   document.getElementById(PRINT_ID)?.remove();
   const url = URL.createObjectURL(image);
   const holder = document.createElement("div");
@@ -103,6 +106,11 @@ export async function printImage(image: Blob, plan: PrintPlan): Promise<void> {
 
 /** Hands the image to the printer maker's app; saves it where sharing isn't offered. */
 export async function sharePrint(image: Blob, filename: string): Promise<"shared" | "saved" | "cancelled"> {
+  const native = nativePrint();
+  if (native) {
+    await native.share({ data: await toBase64(image), filename });
+    return "shared";
+  }
   const file = new File([image], filename, { type: "image/jpeg" });
   if (navigator.canShare?.({ files: [file] })) {
     try {

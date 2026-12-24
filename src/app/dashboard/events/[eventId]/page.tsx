@@ -67,7 +67,7 @@ async function EventView({ params }: { params: PageProps<"/dashboard/events/[eve
             </div>
             <p className="mt-1 text-sm text-muted">
               {formatIstDate(event.starts_at)}, {formatIstTime(event.starts_at)}–{formatIstTime(event.ends_at)}
-              {event.venue ? ` · ${event.venue}` : ""} · /e/{event.slug}
+              {event.venue ? ` · ${event.venue}` : ""}
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-3">

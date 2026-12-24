@@ -63,7 +63,7 @@ export function EventDetailsForm({ action, defaults, submitLabel, autoSlug = fal
           error={e.couple_names}
         />
         <Field
-          label="Event link"
+          label="Short name"
           name="slug"
           required
           maxLength={60}
@@ -72,7 +72,7 @@ export function EventDetailsForm({ action, defaults, submitLabel, autoSlug = fal
             setSlugEdited(true);
             setSlug(ev.target.value.toLowerCase());
           }}
-          hint={<>Guests see /e/{shownSlug || "your-link"}</>}
+          hint="For your own list. Each guest gets a private link to their photos."
           error={e.slug}
         />
         <Field label="Venue" name="venue" maxLength={160} placeholder="Assagao, Goa" defaultValue={v.venue} error={e.venue} className="sm:col-span-2" />

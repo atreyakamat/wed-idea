@@ -6,12 +6,15 @@ import type { BoothEvent, PaymentMethod, Visit } from "@/lib/booth/types";
 import { formatPhone, galleryUrl, whatsappLink, whatsappMessage } from "@/lib/capture/share";
 import { formatInr, rupeesToPaise } from "@/lib/domain/money";
 import { CardPreview } from "./card-preview";
+import { GalleryQr } from "./gallery-qr";
 import { buzz, panel, primaryButton, quietButton, Steps } from "./ui";
 
 type Props = {
   event: BoothEvent;
   visit: Visit;
   siteUrl: string;
+  /** Whether the phone has signal now. */
+  online: boolean;
   paper: Paper;
   onPaper: (paper: Paper) => void;
   /** How many cards the next A4 sheet will carry. */
@@ -26,14 +29,14 @@ type Props = {
 
 const secondary = `${quietButton} border border-white/20 px-5 py-3 text-sm`;
 
-function uploadState(visit: Visit): string {
+function uploadState(visit: Visit, online: boolean): string {
   if (visit.error) return `Not uploaded: ${visit.error}`;
   if (visit.guest && visit.photo.uploaded) return `Uploaded · code ${visit.guest.code}`;
-  return "Saved on this phone. It uploads when there's signal.";
+  return online ? "Uploading…" : "Saved on this phone. It uploads when there's signal.";
 }
 
 /** Print, take the money, send the link. */
-export function DoneScreen({ event, visit, siteUrl, paper, onPaper, waiting, printing, onPrint, onPay, onUndoPay, onSent, onNext }: Readonly<Props>) {
+export function DoneScreen({ event, visit, siteUrl, online, paper, onPaper, waiting, printing, onPrint, onPay, onUndoPay, onSent, onNext }: Readonly<Props>) {
   const [amount, setAmount] = useState(event.printPricePaise ? String(event.printPricePaise / 100) : "");
   const paid = visit.payment && !visit.payment.voided ? visit.payment : null;
   const paise = rupeesToPaise(amount);
@@ -42,11 +45,15 @@ export function DoneScreen({ event, visit, siteUrl, paper, onPaper, waiting, pri
   return (
     <div className="booth-in mx-auto flex w-full max-w-md flex-col items-center gap-4">
       <Steps current={2} />
-      <CardPreview event={event} visit={visit} className="w-40 shrink-0 shadow-2xl" />
+      {/* Once uploaded, the guest can scan their link while the print is made. */}
+      <div className="flex items-center justify-center gap-4">
+        <CardPreview event={event} visit={visit} className={`${link ? "w-32" : "w-40"} shrink-0 shadow-2xl`} />
+        {link ? <GalleryQr url={link} /> : null}
+      </div>
       <p className="text-center text-sm text-white/80">
         {visit.name || formatPhone(visit.phone)}
         <span role="status" className={`mt-1 block ${visit.error ? "text-[var(--booth-red)]" : ""}`}>
-          {uploadState(visit)}
+          {uploadState(visit, online)}
         </span>
       </p>
 
@@ -115,7 +122,7 @@ export function DoneScreen({ event, visit, siteUrl, paper, onPaper, waiting, pri
           {visit.linkSentAt ? "Send on WhatsApp again" : "Send on WhatsApp"}
         </a>
       ) : (
-        <p className="text-center text-xs text-white/60">The WhatsApp link appears once this photo has uploaded. You can send it later from Today.</p>
+        <p className="text-center text-xs text-white/60">The QR code and WhatsApp link appear once this photo has uploaded. You can send it later from Today.</p>
       )}
 
       <button type="button" onClick={onNext} className="w-full shrink-0 rounded-full border-2 border-[var(--booth-yellow)] py-4 text-lg font-semibold text-[var(--booth-yellow)]">

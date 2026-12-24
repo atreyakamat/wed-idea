@@ -55,7 +55,7 @@ export function TodayScreen({
                 <span className="block truncate font-medium">{v.name || formatPhone(v.phone)}</span>
                 <span className={`block text-xs ${v.error ? "text-[var(--booth-red)]" : "text-white/60"}`}>
                   {formatIstTime(v.createdAt)} · {v.payment && !v.payment.voided ? "paid" : "not paid"} · {v.prints ? "printed" : "not printed"} ·{" "}
-                  {v.error ?? (needsUpload(v) ? "waiting to upload" : "uploaded")}
+                  {v.error ?? (needsUpload(v) ? "waiting to upload" : v.linkSentAt ? "link sent" : "link not sent")}
                 </span>
               </button>
               <button type="button" onClick={() => onRemove(v)} className="shrink-0 text-xs text-white/60 underline">

@@ -36,7 +36,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      # The runner already has the Android SDK (ANDROID_HOME).
       - name: Install wrapper dependencies
         working-directory: mobile
         run: npm install --no-audit --no-fund

@@ -2,6 +2,7 @@
 import "server-only";
 import { z } from "zod";
 import { listStudios, type SessionUser, type Studio } from "@/lib/auth";
+import { Refusal } from "@/lib/refusal";
 import { createClient } from "@/lib/supabase/server";
 
 const json = (body: unknown, status = 200) =>
@@ -11,7 +12,7 @@ const json = (body: unknown, status = 200) =>
 function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  return !origin || new URL(origin).host === host;
+  return !origin || (URL.canParse(origin) && new URL(origin).host === host);
 }
 
 async function session(): Promise<{ user: SessionUser; studio: Studio } | null> {
@@ -49,7 +50,9 @@ export async function boothPost<T>(
   try {
     return json(await run(s, body.data));
   } catch (e) {
-    return json({ error: (e as Error).message }, 422);
+    if (e instanceof Refusal) return json({ error: e.message }, 422);
+    console.error("Booth write failed", e);
+    return json({ error: "Something went wrong on our side." }, 500);
   }
 }
 

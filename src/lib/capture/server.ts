@@ -6,6 +6,7 @@ import { photoPaths, UUID_PATTERN } from "@/lib/capture/photos";
 import { GUEST_COLUMNS, toCaptureGuest } from "@/lib/capture/queries";
 import { pickGuestCode } from "@/lib/domain/guest-code";
 import { getEvent } from "@/lib/events/queries";
+import { Refusal } from "@/lib/refusal";
 import { accessFor, blockedMessage, canCapture, friendlyDbError } from "@/lib/studio/status";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,10 +19,10 @@ export type GuestRow = Parameters<typeof toCaptureGuest>[0];
  */
 export async function liveEventFor(studio: Studio, eventId: string) {
   const event = await getEvent(studio.id, eventId);
-  if (!event) throw new Error("Event not found.");
-  if (event.status !== "live") throw new Error("This event isn't live, so capture is closed.");
+  if (!event) throw new Refusal("Event not found.");
+  if (event.status !== "live") throw new Refusal("This event isn't live, so capture is closed.");
   if (!canCapture(studio, { status: event.status, endsAt: event.ends_at })) {
-    throw new Error(blockedMessage(accessFor(studio)) ?? "Capture is closed.");
+    throw new Refusal(blockedMessage(accessFor(studio)) ?? "Capture is closed.");
   }
   return event;
 }
@@ -71,7 +72,7 @@ export async function findOrCreateGuest(
 
     if (!inserted.error) return { row: inserted.data, returning: false };
     const friendly = friendlyDbError(inserted.error);
-    if (friendly) throw new Error(friendly);
+    if (friendly) throw new Refusal(friendly);
     if (inserted.error.code !== "23505") break;
 
     const raced = await findGuest(supabase, eventId, phone);

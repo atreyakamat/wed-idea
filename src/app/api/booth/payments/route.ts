@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { boothPost, uuid } from "@/lib/booth/server";
 import { getEvent } from "@/lib/events/queries";
+import { Refusal } from "@/lib/refusal";
+import { friendlyDbError } from "@/lib/studio/status";
 import { createClient } from "@/lib/supabase/server";
 
 const body = z.object({
@@ -17,7 +19,7 @@ const body = z.object({
 export async function POST(request: Request) {
   return boothPost(request, body, async ({ user, studio }, input) => {
     const event = await getEvent(studio.id, input.eventId);
-    if (!event) throw new Error("Event not found.");
+    if (!event) throw new Refusal("Event not found.");
     const table = (await createClient()).from("guest_payments");
     const { error } = input.voided
       ? await table.delete().eq("id", input.id).eq("event_id", event.id)
@@ -30,7 +32,10 @@ export async function POST(request: Request) {
           paid_at: input.paidAt,
           created_by: user.id,
         });
-    if (error) throw new Error("Couldn't save the payment.");
+    if (error) {
+      const friendly = friendlyDbError(error);
+      throw friendly ? new Refusal(friendly) : new Error(`Couldn't save the payment: ${error.message}`);
+    }
     return { ok: true };
   });
 }

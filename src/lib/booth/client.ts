@@ -20,7 +20,9 @@ async function request<T>(url: string, body?: unknown): Promise<T> {
     throw new OfflineError("No connection.");
   }
   if (res.status === 401) throw new SignedOutError("Sign in again to upload.");
-  if (res.status >= 500 || res.status === 408 || res.status === 429) throw new OfflineError("The server didn't answer.");
+  // One bad visit can't hold up the rest: this one is kept and tried again, and the others go on.
+  if (res.status === 500) throw new Error("The server had a problem. It tries again by itself.");
+  if (res.status > 500 || res.status === 408 || res.status === 429) throw new OfflineError("The server didn't answer.");
   const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
   // A venue Wi-Fi sign-in page answers 200 with HTML.
   if (!data) throw new OfflineError("No connection.");

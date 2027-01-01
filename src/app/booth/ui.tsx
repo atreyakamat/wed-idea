@@ -29,6 +29,26 @@ export function buzz(ms = 30) {
   navigator.vibrate?.(ms);
 }
 
+/** Asks whether a sheet came out. Until the answer is yes, its guests keep waiting. */
+export function PrintedSheet({ guests, onPrinted, onFailed }: Readonly<{ guests: string[]; onPrinted: () => void; onFailed: () => void }>) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label="Did it print?">
+      <div className={`${panel} booth-in max-w-md pb-[calc(env(safe-area-inset-bottom)+16px)]`}>
+        <p className="text-lg font-semibold">Did it print?</p>
+        <p className="mt-1 text-sm text-white/70">{guests.join(", ")}</p>
+        <div className="mt-4 flex flex-col gap-2">
+          <button type="button" onClick={onPrinted} className={`${primaryButton} py-4 text-lg`}>
+            Yes, it came out
+          </button>
+          <button type="button" onClick={onFailed} className="rounded-full border border-white/30 py-3 font-semibold">
+            No, print later
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Asks before something that can't be undone, in the booth's own style. */
 export function ConfirmSheet({
   title,

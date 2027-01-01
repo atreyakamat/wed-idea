@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mmToPx, printPlan, slotCards } from "./print-plan";
+import { mmToPx, printPlan, sheetFor, slotCards, toPaper } from "./print-plan";
 
 describe("printPlan", () => {
   it("fits two full-size minis on a postcard, inside the paper and apart", () => {
@@ -26,7 +26,50 @@ describe("printPlan", () => {
     expect(slotCards(printPlan("postcard"), ["a", "b"])).toEqual(["a", "a"]);
   });
 
+  it("fits two full-size minis on a true 4 x 6 photo", () => {
+    const { slots, widthMm, heightMm, cutsX, cutsY } = printPlan("4x6");
+    expect([mmToPx(widthMm), mmToPx(heightMm)]).toEqual([1200, 1800]);
+    expect(slots.map((s) => [s.w, s.h])).toEqual([[86, 54], [86, 54]]);
+    for (const s of slots) {
+      // The L3252 leaves a 3 mm border.
+      expect(s.x).toBeGreaterThanOrEqual(3);
+      expect(s.y).toBeGreaterThanOrEqual(3);
+      expect(s.x + s.w).toBeLessThanOrEqual(widthMm - 3);
+      expect(s.y + s.h).toBeLessThanOrEqual(heightMm - 3);
+    }
+    expect([cutsX.length, cutsY.length]).toEqual([2, 4]);
+  });
+
+  it("uses 4 x 6 until another paper is picked", () => {
+    expect([toPaper(null), toPaper("gone"), toPaper("a4")]).toEqual(["4x6", "4x6", "a4"]);
+  });
+
   it("works at 300 dpi", () => {
     expect([mmToPx(100), mmToPx(148)]).toEqual([1181, 1748]);
+  });
+});
+
+describe("sheetFor", () => {
+  const guest = (id: string) => ({ id });
+  const waiting = Array.from({ length: 12 }, (_, i) => guest(`w${i}`));
+  const ids = (sheet: { id: string }[]) => sheet.map((v) => v.id);
+
+  it("always reprints the guest on screen, even with others waiting", () => {
+    const again = guest("again");
+    expect(ids(sheetFor(printPlan("a4"), waiting.slice(0, 2), again))).toEqual(["again", "w0", "w1"]);
+    expect(ids(sheetFor(printPlan("4x6"), waiting, again))).toEqual(["again"]);
+  });
+
+  it("includes a waiting guest on screen once, even when the sheet is full", () => {
+    const sheet = ids(sheetFor(printPlan("a4"), waiting, waiting[11]));
+    expect(sheet).toHaveLength(10);
+    expect(sheet[0]).toBe("w11");
+    expect(new Set(sheet).size).toBe(10);
+  });
+
+  it("takes the longest waiting first when nobody is on screen", () => {
+    expect(ids(sheetFor(printPlan("a4"), waiting)).slice(0, 2)).toEqual(["w0", "w1"]);
+    expect(ids(sheetFor(printPlan("4x6"), waiting))).toEqual(["w0"]);
+    expect(sheetFor(printPlan("a4"), [])).toEqual([]);
   });
 });

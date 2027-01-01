@@ -25,7 +25,7 @@ Guests are photographed at a custom backdrop and get a private gallery link on W
 
 1. Live camera inside the event's polaroid frame, a countdown, and retake.
 2. The guest's WhatsApp number and consent.
-3. Print two minis on a postcard, one on a card-size sheet, or up to ten guests on A4, through the phone's print box or the printer maker's app.
+3. Print two minis on a 4 x 6 photo (the default) or a postcard, one on a card-size sheet, or up to ten guests on A4, through the phone's print box or the printer maker's app. The booth then asks **Did it print?** A guest leaves the print queue only on a yes.
 4. Mark them paid by cash or UPI. **Today** shows what this phone has taken.
 
 Photos, numbers and payments are saved on the phone first and upload when there's signal, so the booth keeps working offline. Uploaded guests are dropped from the phone after 7 days. An event must still be live for new guests to upload, so close it only once **Today** shows everyone uploaded.

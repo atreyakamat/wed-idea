@@ -1,7 +1,7 @@
 // Uploads visits saved on the device. Every step can safely be repeated, so a
 // signal lost half-way just means the step runs again later.
-import type { Payment, ServerGuest, Visit } from "./types";
-import { needsUpload } from "./visits";
+import type { BoothPhoto, Payment, ServerGuest, Visit } from "./types";
+import { markUploaded, needsUpload, photosOf } from "./visits";
 
 /** No signal or a server fault: stop and try everything again later. */
 export class OfflineError extends Error {}
@@ -10,7 +10,7 @@ export class SignedOutError extends Error {}
 
 export type BoothApi = {
   startGuest(v: Visit): Promise<ServerGuest>;
-  uploadPhoto(v: Visit, guest: ServerGuest): Promise<void>;
+  uploadPhoto(v: Visit, guest: ServerGuest, photo: BoothPhoto): Promise<void>;
   savePayment(v: Visit, guest: ServerGuest, payment: Payment): Promise<void>;
 };
 
@@ -29,9 +29,11 @@ async function syncOne(id: string, first: Visit, store: VisitStore, api: BoothAp
     v = await store.update(id, (x) => ({ ...x, guest }));
   }
   if (!v?.guest) return;
-  if (!v.photo.uploaded) {
-    await api.uploadPhoto(v, v.guest);
-    v = await store.update(id, (x) => ({ ...x, photo: { ...x.photo, uploaded: true } }));
+  // Each photo is remembered on its own, so a lost signal never sends one twice.
+  for (const photo of photosOf(v).filter((p) => !p.uploaded)) {
+    if (!v?.guest) return;
+    await api.uploadPhoto(v, v.guest, photo);
+    v = await store.update(id, (x) => markUploaded(x, photo.id));
   }
   if (!v?.guest || !v.payment || v.payment.synced) return;
   const sent = v.payment;

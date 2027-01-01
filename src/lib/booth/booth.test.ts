@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OfflineError, SignedOutError, syncAll, type BoothApi, type VisitStore } from "./sync";
 import type { Visit } from "./types";
-import { dayTotal, expiredVisits, markPaid, needsUpload, undoPaid } from "./visits";
+import { dayTotal, expiredVisits, markPaid, markUploaded, needsUpload, undoPaid } from "./visits";
 import { occasion } from "./wording";
 
 function visit(n: number, extra: Partial<Visit> = {}): Visit {
@@ -44,6 +44,7 @@ function fakeServer() {
   const net = { online: true, dropEvery: 0, calls: 0 };
   const guests = new Set<string>();
   const photos = new Set<string>();
+  const uploads: string[] = [];
   const payments = new Map<string, number>();
   const reach = () => {
     net.calls += 1;
@@ -60,9 +61,10 @@ function fakeServer() {
       reply();
       return { id: `g-${v.phone}`, code: "A01", accessToken: "t" };
     },
-    uploadPhoto: async (v) => {
+    uploadPhoto: async (_v, _g, photo) => {
       reach();
-      photos.add(v.photo.id);
+      uploads.push(photo.id);
+      photos.add(photo.id);
       reply();
     },
     savePayment: async (_v, _g, p) => {
@@ -72,7 +74,7 @@ function fakeServer() {
       reply();
     },
   };
-  return { api, net, guests, photos, payments };
+  return { api, net, guests, photos, uploads, payments };
 }
 
 describe("20 guests in a row", () => {
@@ -139,6 +141,37 @@ describe("syncAll", () => {
     await syncAll(store, api);
     expect(server.payments.size).toBe(0);
     expect(needsUpload(map.get("v1")!)).toBe(false);
+  });
+});
+
+describe("strips", () => {
+  const shot = (id: string) => ({ ...visit(1).photo, id });
+  const strip = () => visit(1, { strip: "wedding", photo: shot("s1"), more: [shot("s2"), shot("s3"), shot("s4")] });
+
+  it("uploads every photo on the strip, and none twice after the signal drops", async () => {
+    const server = fakeServer();
+    const { store, map } = memoryStore([strip()]);
+    let left = 2;
+    const api: BoothApi = {
+      ...server.api,
+      uploadPhoto: async (v, g, photo) => {
+        if (left-- <= 0) throw new OfflineError();
+        return server.api.uploadPhoto(v, g, photo);
+      },
+    };
+    expect((await syncAll(store, api)).stopped).toBe("offline");
+    expect(needsUpload(map.get("v1")!)).toBe(true);
+    await syncAll(store, server.api);
+    expect(server.uploads).toEqual(["s1", "s2", "s3", "s4"]);
+    expect(needsUpload(map.get("v1")!)).toBe(false);
+  });
+
+  it("stays on the phone until its last photo is uploaded", () => {
+    const guest = { id: "g", code: "A01", accessToken: "t" };
+    const almost = ["s1", "s2", "s3"].reduce(markUploaded, { ...strip(), guest });
+    const later = new Date("2027-02-01T00:00:00Z");
+    expect(expiredVisits([almost], later)).toEqual([]);
+    expect(expiredVisits([markUploaded(almost, "s4")], later)).toEqual(["v1"]);
   });
 });
 

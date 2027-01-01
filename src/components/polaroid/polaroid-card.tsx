@@ -13,7 +13,7 @@ import {
 import { DecorationShape } from "./decorations";
 
 // CSS variables set by the fonts in src/lib/polaroid/fonts.ts and the root layout.
-const FONT_FAMILY: Record<FontRole, string> = {
+export const FONT_FAMILY: Record<FontRole, string> = {
   script: "var(--font-polaroid-script), cursive",
   serif: "var(--font-polaroid-serif), Georgia, serif",
   hand: "var(--font-polaroid-hand), cursive",
@@ -46,7 +46,8 @@ function slotValue(slot: TextSlot, text: CardText): string {
   return slot.uppercase ? raw.toUpperCase() : raw;
 }
 
-function FilterPrimitive({ step }: { step: FilterStep }) {
+/** One step of a photo filter; shared with the photo strip. */
+export function FilterPrimitive({ step }: { step: FilterStep }) {
   switch (step.type) {
     case "matrix":
       return <feColorMatrix type="matrix" values={step.values.join(" ")} />;

@@ -13,9 +13,10 @@ const input = "w-full rounded-2xl border border-white/20 bg-[var(--booth-chip)] 
 export function DetailsScreen({
   event,
   visit,
+  self = false,
   onRetake,
   onSave,
-}: Readonly<{ event: BoothEvent; visit: Visit; onRetake: () => void; onSave: (phone: string, name: string) => void }>) {
+}: Readonly<{ event: BoothEvent; visit: Visit; /** The guest fills this in, in booth mode. */ self?: boolean; onRetake: () => void; onSave: (phone: string, name: string) => void }>) {
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [consent, setConsent] = useState(false);
@@ -26,7 +27,7 @@ export function DetailsScreen({
     const normal = normalizePhone(phone);
     const next = {
       phone: normal ? undefined : "Enter a WhatsApp number, like 98123 45678",
-      consent: consent ? undefined : "The guest needs to agree first",
+      consent: consent ? undefined : self ? "Please agree first, so we can keep your photos" : "The guest needs to agree first",
     };
     setErrors(next);
     if (normal && consent) onSave(normal, name.trim().slice(0, 120));
@@ -34,14 +35,14 @@ export function DetailsScreen({
 
   return (
     <div className="booth-in mx-auto flex w-full max-w-md flex-col items-center gap-4">
-      <Steps current={1} />
-      <CardPreview event={event} visit={visit} className="w-52 shrink-0 shadow-2xl" />
+      {self ? null : <Steps current={1} />}
+      <CardPreview event={event} visit={visit} className={`${visit.strip ? "h-72 w-auto" : "w-52"} shrink-0 shadow-2xl`} />
       <button type="button" onClick={onRetake} className={`${quietButton} px-6 py-2.5 text-sm`}>
         Retake
       </button>
       <form onSubmit={submit} noValidate className="flex w-full flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
-          Guest&apos;s WhatsApp number
+          {self ? "Your WhatsApp number" : "Guest's WhatsApp number"}
           <input className={input} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98123 45678" />
           {errors.phone ? <span className="text-[var(--booth-red)]">{errors.phone}</span> : null}
         </label>
@@ -52,7 +53,9 @@ export function DetailsScreen({
         <label className="flex items-start gap-3 rounded-xl bg-white/10 p-3 text-sm">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" />
           <span>
-            The guest agrees to get their photo on WhatsApp, and for us to keep it until {formatIstDate(event.galleryExpiresAt)}. Their number is used only for this.{" "}
+            {self
+              ? `I agree to get my photos on WhatsApp, and for you to keep them until ${formatIstDate(event.galleryExpiresAt)}. My number is used only for this.`
+              : `The guest agrees to get their ${visit.strip ? "photos" : "photo"} on WhatsApp, and for us to keep ${visit.strip ? "them" : "it"} until ${formatIstDate(event.galleryExpiresAt)}. Their number is used only for this.`}{" "}
             <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
               Privacy
             </a>
@@ -60,7 +63,7 @@ export function DetailsScreen({
           </span>
         </label>
         <button type="submit" className={`${primaryButton} py-4 text-lg`}>
-          Save guest
+          {self ? "Next" : "Save guest"}
         </button>
       </form>
     </div>

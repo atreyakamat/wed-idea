@@ -41,6 +41,20 @@ function drawCutMarks(ctx: CanvasRenderingContext2D, plan: PrintPlan) {
   ctx.stroke();
 }
 
+/** Two strips share a 4 x 6 with no gap, so the cut is drawn between them. */
+function drawMiddleCut(ctx: CanvasRenderingContext2D, plan: PrintPlan) {
+  const x = mmToPx(plan.widthMm / 2);
+  ctx.save();
+  ctx.strokeStyle = "#999999";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 10]);
+  ctx.beginPath();
+  ctx.moveTo(x, 0);
+  ctx.lineTo(x, mmToPx(plan.heightMm));
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** One JPEG the size of the paper, filled as slotCards() says. */
 export async function composePrint(cards: Blob[], plan: PrintPlan): Promise<Blob> {
   const images = await Promise.all(cards.map(loadImage));
@@ -66,6 +80,7 @@ export async function composePrint(cards: Blob[], plan: PrintPlan): Promise<Blob
     ctx.restore();
   }
   drawCutMarks(ctx, plan);
+  if (plan.format === "strip" && plan.paper === "4x6") drawMiddleCut(ctx, plan);
   const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.95));
   if (!out) throw new Error("Couldn't prepare the print.");
   return out;

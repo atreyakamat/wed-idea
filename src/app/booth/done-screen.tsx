@@ -17,8 +17,8 @@ type Props = {
   online: boolean;
   paper: Paper;
   onPaper: (paper: Paper) => void;
-  /** How many cards the next A4 sheet will carry. */
-  waiting: number;
+  /** How many other waiting guests share this guest's A4 sheet. */
+  others: number;
   printing: boolean;
   onPrint: (how: "print" | "share") => void;
   onPay: (method: PaymentMethod, amountPaise: number) => void;
@@ -36,7 +36,7 @@ function uploadState(visit: Visit, online: boolean): string {
 }
 
 /** Print, take the money, send the link. */
-export function DoneScreen({ event, visit, siteUrl, online, paper, onPaper, waiting, printing, onPrint, onPay, onUndoPay, onSent, onNext }: Readonly<Props>) {
+export function DoneScreen({ event, visit, siteUrl, online, paper, onPaper, others, printing, onPrint, onPay, onUndoPay, onSent, onNext }: Readonly<Props>) {
   const [amount, setAmount] = useState(event.printPricePaise ? String(event.printPricePaise / 100) : "");
   const paid = visit.payment && !visit.payment.voided ? visit.payment : null;
   const paise = rupeesToPaise(amount);
@@ -70,7 +70,7 @@ export function DoneScreen({ event, visit, siteUrl, online, paper, onPaper, wait
         </label>
         <div className="mt-3 flex gap-2">
           <button type="button" disabled={printing} onClick={() => onPrint("print")} className={`${primaryButton} flex-1 py-4 text-lg`}>
-            {printing ? "Preparing…" : paper === "a4" && waiting ? `Print sheet (${waiting} waiting)` : visit.prints ? "Print again" : "Print"}
+            {printing ? "Preparing…" : `${visit.prints ? "Print again" : "Print"}${others ? ` with ${others} waiting` : ""}`}
           </button>
           <button type="button" disabled={printing} onClick={() => onPrint("share")} className={secondary}>
             Printer app

@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { printPlan, type Paper, PAPERS, slotCards } from "@/lib/booth/print-plan";
+import { printPlan, sheetFor, toPaper } from "@/lib/booth/print-plan";
 import { composePrint, printImage, sharePrint } from "@/lib/booth/print";
 import type { BoothEvent, Visit } from "@/lib/booth/types";
 import { markPaid, needsUpload, undoPaid } from "@/lib/booth/visits";
 import { processImage } from "@/lib/capture/process-image";
+import { formatPhone } from "@/lib/capture/share";
 import "./booth.css";
 import { CameraScreen } from "./camera-screen";
 import { DetailsScreen } from "./details-screen";
 import { DoneScreen } from "./done-screen";
 import { renderCardPng } from "./render-card";
 import { TodayScreen } from "./today-screen";
-import { buzz, ConfirmSheet, primaryButton } from "./ui";
+import { buzz, ConfirmSheet, PrintedSheet, primaryButton } from "./ui";
 import { useBooth } from "./use-booth";
 
 const subscribeOnline = (changed: () => void) => {
@@ -65,10 +66,13 @@ export function BoothApp() {
   const [today, setToday] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  /** Guests on the sheet just sent to the printer, until the operator says it came out. */
+  const [asking, setAsking] = useState<Visit[] | null>(null);
   const [removing, setRemoving] = useState<Visit | null>(null);
   useWakeLock();
 
-  const paper: Paper = storedPaper && storedPaper in PAPERS ? (storedPaper as Paper) : "a4";
+  const paper = toPaper(storedPaper);
+  const plan = printPlan(paper);
   const events = booth.config?.events ?? [];
   const event: BoothEvent | undefined = events.find((e) => e.id === eventId) ?? events[0];
   const mine = event ? booth.visits.filter((v) => v.eventId === event.id) : [];
@@ -114,9 +118,7 @@ export function BoothApp() {
     setPrinting(true);
     setMessage(null);
     try {
-      const plan = printPlan(paper);
-      // An A4 sheet takes everyone still waiting; otherwise just this guest.
-      const sheet = paper === "a4" && unprinted.length ? slotCards(plan, unprinted) : visit ? [visit] : [];
+      const sheet = sheetFor(plan, unprinted, visit);
       if (!sheet.length) return;
       const cards: Blob[] = [];
       for (const v of sheet) cards.push(await renderCardPng(current, v));
@@ -128,7 +130,8 @@ export function BoothApp() {
         if (result === "saved") setMessage("Saved to this phone. Open it in your printer's app.");
       }
       buzz();
-      for (const v of sheet) await booth.change(v.id, (x) => ({ ...x, prints: x.prints + 1 }));
+      // A phone can't tell a print from a cancelled print box or a paper jam.
+      setAsking(sheet);
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
@@ -159,7 +162,7 @@ export function BoothApp() {
             setToday(false);
           }}
           onRemove={setRemoving}
-          waitingPrints={paper === "a4" ? Math.min(unprinted.length, printPlan("a4").slots.length) : 0}
+          waitingPrints={paper === "a4" ? sheetFor(plan, unprinted).length : 0}
           printing={printing}
           onPrintSheet={() => void print(event, undefined, "print")}
         />
@@ -189,7 +192,7 @@ export function BoothApp() {
           online={online}
           paper={paper}
           onPaper={setPaper}
-          waiting={Math.min(unprinted.length, printPlan("a4").slots.length)}
+          others={sheetFor(plan, unprinted, open).length - 1}
           printing={printing}
           onPrint={(how) => void print(event, open, how)}
           onPay={(method, amount) => void booth.change(open.id, (v) => markPaid(v, method, amount, () => crypto.randomUUID())).then(booth.sync)}
@@ -244,6 +247,16 @@ export function BoothApp() {
       </header>
       {message ? <p role="alert" className="rounded-lg bg-[var(--booth-chip)] px-3 py-2 text-sm">{message}</p> : null}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{screen()}</div>
+      {asking ? (
+        <PrintedSheet
+          guests={asking.map((v) => v.name || formatPhone(v.phone))}
+          onPrinted={() => {
+            for (const v of asking) void booth.change(v.id, (x) => ({ ...x, prints: x.prints + 1 }));
+            setAsking(null);
+          }}
+          onFailed={() => setAsking(null)}
+        />
+      ) : null}
       {removing ? (
         <ConfirmSheet
           title={needsUpload(removing) ? "Not uploaded yet" : "Remove this guest?"}

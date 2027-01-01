@@ -6,61 +6,23 @@ import type { BoothEvent } from "@/lib/booth/types";
 import { CARD_HEIGHT_MM, CARD_WIDTH_MM } from "@/lib/polaroid/types";
 import { resolveTheme } from "@/lib/polaroid/theme";
 import { buzz, primaryButton, quietButton, Steps } from "./ui";
+import { grabFrame, useLiveCamera } from "./use-live-camera";
 
 const COUNTDOWN = 3;
 
 const pct = (part: number, whole: number) => `${(part / whole) * 100}%`;
 
-/** A still from the video, as large as the camera gives. */
-async function grabFrame(video: HTMLVideoElement): Promise<File> {
-  const canvas = document.createElement("canvas");
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  const ctx = canvas.getContext("2d");
-  if (!ctx || !canvas.width) throw new Error("The camera isn't ready yet.");
-  ctx.drawImage(video, 0, 0);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.95));
-  if (!blob) throw new Error("Couldn't take the photo.");
-  return new File([blob], "booth.jpg", { type: "image/jpeg" });
-}
-
 /** Live camera inside the event's polaroid frame, with a countdown. */
 export function CameraScreen({ event, onPhoto }: Readonly<{ event: BoothEvent; onPhoto: (file: File) => Promise<void> }>) {
   const { template, palette, text, filterId } = resolveTheme(event.theme);
   const { photo } = template;
-  const video = useRef<HTMLVideoElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [facing, setFacing] = useState<"user" | "environment">("user");
-  const [cameraError, setCameraError] = useState(false);
-  const [ready, setReady] = useState(false);
+  const { video, cameraError, ready, onReady } = useLiveCamera(facing);
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState(false);
-
-  useEffect(() => {
-    let stream: MediaStream | null = null;
-    let closed = false;
-    const open = async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: facing, width: { ideal: 2400 }, height: { ideal: 1800 } },
-        });
-        if (closed) return stream.getTracks().forEach((t) => t.stop());
-        if (video.current) video.current.srcObject = stream;
-        setCameraError(false);
-      } catch {
-        if (!closed) setCameraError(true);
-      }
-    };
-    void open();
-    return () => {
-      closed = true;
-      setReady(false);
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-  }, [facing]);
 
   async function keep(file: () => Promise<File>) {
     setBusy(true);
@@ -102,7 +64,7 @@ export function CameraScreen({ event, onPhoto }: Readonly<{ event: BoothEvent; o
               autoPlay
               playsInline
               muted
-              onLoadedData={() => setReady(true)}
+              onLoadedData={onReady}
               aria-label="Camera preview"
               className="absolute object-cover"
               style={{

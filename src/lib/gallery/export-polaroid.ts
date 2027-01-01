@@ -56,13 +56,13 @@ async function inlineFontFaces(families: Set<string>): Promise<string> {
 }
 
 /**
- * Renders an on-screen polaroid <svg> to a 300 dpi PNG. The photo and fonts
+ * Renders an on-screen polaroid <svg>, or another card of the given size, to a 300 dpi PNG. The photo and fonts
  * are inlined first, because an SVG drawn into a canvas can't load outside
  * files or use the page's CSS variables.
  */
-export async function exportPolaroidPng(svg: SVGSVGElement): Promise<Blob> {
-  const width = Math.round((CARD_WIDTH_MM / MM_PER_INCH) * EXPORT_DPI);
-  const height = Math.round((CARD_HEIGHT_MM / MM_PER_INCH) * EXPORT_DPI);
+export async function exportPolaroidPng(svg: SVGSVGElement, widthMm = CARD_WIDTH_MM, heightMm = CARD_HEIGHT_MM): Promise<Blob> {
+  const width = Math.round((widthMm / MM_PER_INCH) * EXPORT_DPI);
+  const height = Math.round((heightMm / MM_PER_INCH) * EXPORT_DPI);
 
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.setAttribute("width", String(width));

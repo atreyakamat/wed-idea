@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { PAPERS, type Paper } from "@/lib/booth/print-plan";
+import { formatOf, PAPER_LABELS, type Paper } from "@/lib/booth/print-plan";
 import type { BoothEvent, PaymentMethod, Visit } from "@/lib/booth/types";
+import { allUploaded } from "@/lib/booth/visits";
 import { formatPhone, galleryUrl, whatsappLink, whatsappMessage } from "@/lib/capture/share";
 import { formatInr, rupeesToPaise } from "@/lib/domain/money";
 import { CardPreview } from "./card-preview";
@@ -31,7 +32,7 @@ const secondary = `${quietButton} border border-white/20 px-5 py-3 text-sm`;
 
 function uploadState(visit: Visit, online: boolean): string {
   if (visit.error) return `Not uploaded: ${visit.error}`;
-  if (visit.guest && visit.photo.uploaded) return `Uploaded · code ${visit.guest.code}`;
+  if (visit.guest && allUploaded(visit)) return `Uploaded · code ${visit.guest.code}`;
   return online ? "Uploading…" : "Saved on this phone. It uploads when there's signal.";
 }
 
@@ -40,14 +41,14 @@ export function DoneScreen({ event, visit, siteUrl, online, paper, onPaper, othe
   const [amount, setAmount] = useState(event.printPricePaise ? String(event.printPricePaise / 100) : "");
   const paid = visit.payment && !visit.payment.voided ? visit.payment : null;
   const paise = rupeesToPaise(amount);
-  const link = visit.guest && visit.photo.uploaded ? galleryUrl(siteUrl, visit.guest.accessToken) : null;
+  const link = visit.guest && allUploaded(visit) ? galleryUrl(siteUrl, visit.guest.accessToken) : null;
 
   return (
     <div className="booth-in mx-auto flex w-full max-w-md flex-col items-center gap-4">
       <Steps current={2} />
       {/* Once uploaded, the guest can scan their link while the print is made. */}
       <div className="flex items-center justify-center gap-4">
-        <CardPreview event={event} visit={visit} className={`${link ? "w-32" : "w-40"} shrink-0 shadow-2xl`} />
+        <CardPreview event={event} visit={visit} className={`${visit.strip ? "h-64 w-auto" : link ? "w-32" : "w-40"} shrink-0 shadow-2xl`} />
         {link ? <GalleryQr url={link} /> : null}
       </div>
       <p className="text-center text-sm text-white/80">
@@ -61,9 +62,9 @@ export function DoneScreen({ event, visit, siteUrl, online, paper, onPaper, othe
         <label className="flex items-center justify-between gap-3 text-sm">
           Paper
           <select value={paper} onChange={(e) => onPaper(e.target.value as Paper)} className="rounded-lg bg-black px-3 py-2">
-            {Object.entries(PAPERS).map(([id, p]) => (
+            {Object.entries(PAPER_LABELS[formatOf(visit)]).map(([id, label]) => (
               <option key={id} value={id}>
-                {p.label}
+                {label}
               </option>
             ))}
           </select>
@@ -122,7 +123,7 @@ export function DoneScreen({ event, visit, siteUrl, online, paper, onPaper, othe
           {visit.linkSentAt ? "Send on WhatsApp again" : "Send on WhatsApp"}
         </a>
       ) : (
-        <p className="text-center text-xs text-white/60">The QR code and WhatsApp link appear once this photo has uploaded. You can send it later from Today.</p>
+        <p className="text-center text-xs text-white/60">The QR code and WhatsApp link appear once {visit.strip ? "these photos have" : "this photo has"} uploaded. You can send it later from Today.</p>
       )}
 
       <button type="button" onClick={onNext} className="w-full shrink-0 rounded-full border-2 border-[var(--booth-yellow)] py-4 text-lg font-semibold text-[var(--booth-yellow)]">

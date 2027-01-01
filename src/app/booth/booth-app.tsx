@@ -1,19 +1,23 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { printPlan, sheetFor, toPaper } from "@/lib/booth/print-plan";
+import { type Format, formatOf, paperFor, printPlan, sheetFor, toPaper } from "@/lib/booth/print-plan";
 import { composePrint, printImage, sharePrint } from "@/lib/booth/print";
-import type { BoothEvent, Visit } from "@/lib/booth/types";
+import { defaultTheme, parseSetup, type StripSetup, type StripTheme } from "@/lib/booth/strip";
+import type { BoothEvent, BoothPhoto, Visit } from "@/lib/booth/types";
 import { markPaid, needsUpload, undoPaid } from "@/lib/booth/visits";
 import { processImage } from "@/lib/capture/process-image";
 import { formatPhone } from "@/lib/capture/share";
 import "./booth.css";
+import { BoothMode } from "./booth-mode";
 import { CameraScreen } from "./camera-screen";
 import { DetailsScreen } from "./details-screen";
 import { DoneScreen } from "./done-screen";
 import { renderCardPng } from "./render-card";
+import { SetupScreen } from "./setup-screen";
+import { StripCamera } from "./strip-camera";
 import { TodayScreen } from "./today-screen";
-import { buzz, ConfirmSheet, PrintedSheet, primaryButton } from "./ui";
+import { buzz, ConfirmSheet, FormatSwitch, PrintedSheet, primaryButton } from "./ui";
 import { useBooth } from "./use-booth";
 
 const subscribeOnline = (changed: () => void) => {
@@ -62,6 +66,10 @@ export function BoothApp() {
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const [eventId, setEventId] = useStored("booth-event");
   const [storedPaper, setPaper] = useStored("booth-paper");
+  const [storedSetup, setSetup] = useStored("booth-strip");
+  // Remembered, so a reload never shows a guest the staff screens.
+  const [storedKiosk, setKiosk] = useStored("booth-mode");
+  const [settingUp, setSettingUp] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [today, setToday] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -72,37 +80,52 @@ export function BoothApp() {
   useWakeLock();
 
   const paper = toPaper(storedPaper);
-  const plan = printPlan(paper);
+  const setup = parseSetup(storedSetup);
+  const change = (patch: Partial<StripSetup>) => setSetup(JSON.stringify({ ...setup, ...patch }));
+  const kiosk = storedKiosk === "on";
   const events = booth.config?.events ?? [];
   const event: BoothEvent | undefined = events.find((e) => e.id === eventId) ?? events[0];
   const mine = event ? booth.visits.filter((v) => v.eventId === event.id) : [];
   // A shot taken before a reload comes back to be finished.
   const draft = mine.find((v) => v.status === "draft");
   const open = mine.find((v) => v.id === openId && v.status === "ready");
+  const planFor = (format: Format) => printPlan(paperFor(format, paper), format);
   const waiting = booth.visits.filter(needsUpload).length;
   const unprinted = mine.filter((v) => v.status === "ready" && !v.prints).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  /** Strips and polaroids never share a sheet. */
+  const unprintedOf = (format: Format) => unprinted.filter((v) => formatOf(v) === format);
 
   // Draw one card while there's signal, so the print fonts are already on the
   // phone when there isn't. The result is thrown away.
   const warmId = event?.id;
+  const theme = event ? (setup.theme ?? defaultTheme(event.type)) : undefined;
+  const warmStrip = setup.format === "strip" || kiosk ? theme : undefined;
   useEffect(() => {
     if (!event || !navigator.serviceWorker) return;
-    const blank = { id: "warm-up", photo: { full: new Blob() } } as Visit;
+    const photo = { full: new Blob(), thumb: new Blob() } as BoothPhoto;
+    const blank = { id: "warm-up", photo, ...(warmStrip ? { strip: warmStrip, more: [photo, photo] } : {}) } as Visit;
     void navigator.serviceWorker.ready.then(() => renderCardPng(event, blank)).catch(() => undefined);
-    // Once per event, not on every refresh of the same one.
+    // Once per event and strip design, not on every refresh of the same one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [warmId]);
+  }, [warmId, warmStrip]);
 
-  async function takePhoto(current: BoothEvent, file: File) {
-    const processed = await processImage(file);
-    URL.revokeObjectURL(processed.previewUrl);
+  /** Saves one shot, or a strip's worth, as a draft until the guest's number is in. */
+  async function takePhotos(current: BoothEvent, files: File[], strip?: StripTheme) {
+    const photos: BoothPhoto[] = [];
+    for (const file of files) {
+      const p = await processImage(file);
+      URL.revokeObjectURL(p.previewUrl);
+      photos.push({ id: crypto.randomUUID(), full: p.full, thumb: p.thumb, width: p.width, height: p.height, uploaded: false });
+    }
+    const [photo, ...more] = photos;
     await booth.put({
       id: crypto.randomUUID(),
       eventId: current.id,
       organizationId: current.organizationId,
       createdAt: new Date().toISOString(),
       status: "draft",
-      photo: { id: crypto.randomUUID(), full: processed.full, thumb: processed.thumb, width: processed.width, height: processed.height, uploaded: false },
+      photo,
+      ...(strip ? { strip, more } : {}),
       phone: "",
       name: "",
       consentAt: null,
@@ -114,30 +137,44 @@ export function BoothApp() {
     });
   }
 
-  async function print(current: BoothEvent, visit: Visit | undefined, how: "print" | "share") {
+  function saveGuest(id: string, phone: string, name: string) {
+    void booth.change(id, (v) => ({ ...v, status: "ready", phone, name, consentAt: new Date().toISOString() })).then(booth.sync);
+    setOpenId(id);
+  }
+
+  const countPrints = (sheet: Visit[]) => {
+    for (const v of sheet) void booth.change(v.id, (x) => ({ ...x, prints: x.prints + 1 }));
+  };
+
+  /** Sends a sheet to the printer. Returns whose it was, or null if nothing went. */
+  async function print(current: BoothEvent, format: Format, visit: Visit | undefined, how: "print" | "share"): Promise<Visit[] | null> {
     setPrinting(true);
     setMessage(null);
     try {
-      const sheet = sheetFor(plan, unprinted, visit);
-      if (!sheet.length) return;
+      const plan = planFor(format);
+      const sheet = sheetFor(plan, unprintedOf(format), visit);
+      if (!sheet.length) return null;
       const cards: Blob[] = [];
       for (const v of sheet) cards.push(await renderCardPng(current, v));
       const image = await composePrint(cards, plan);
       if (how === "print") await printImage(image, plan);
       else {
-        const result = await sharePrint(image, `polaroid-${visit?.guest?.code ?? "sheet"}.jpg`);
-        if (result === "cancelled") return;
+        const result = await sharePrint(image, `${format}-${visit?.guest?.code ?? "sheet"}.jpg`);
+        if (result === "cancelled") return null;
         if (result === "saved") setMessage("Saved to this phone. Open it in your printer's app.");
       }
       buzz();
-      // A phone can't tell a print from a cancelled print box or a paper jam.
-      setAsking(sheet);
+      return sheet;
     } catch (e) {
       setMessage((e as Error).message);
+      return null;
     } finally {
       setPrinting(false);
     }
   }
+
+  /** Staff's print: a phone can't tell a print from a cancelled print box or a jam, so it asks. */
+  const staffPrint = (...args: Parameters<typeof print>) => void print(...args).then(setAsking);
 
   function screen() {
     if (booth.storageError) return <Notice text={booth.storageError} />;
@@ -162,9 +199,15 @@ export function BoothApp() {
             setToday(false);
           }}
           onRemove={setRemoving}
-          waitingPrints={paper === "a4" ? sheetFor(plan, unprinted).length : 0}
+          sheets={(["polaroid", "strip"] as const).flatMap((format) => {
+            const left = unprintedOf(format).length;
+            if (!left) return [];
+            const plan = planFor(format);
+            const what = format === "strip" ? "strip" : "polaroid";
+            const label = plan.paper === "a4" ? `Print A4 sheet of ${what}s (${sheetFor(plan, unprintedOf(format)).length} waiting)` : `Print next ${what} (${left} waiting)`;
+            return [{ label, onPrint: () => staffPrint(event, format, undefined, "print") }];
+          })}
           printing={printing}
-          onPrintSheet={() => void print(event, undefined, "print")}
         />
       );
     }
@@ -175,14 +218,12 @@ export function BoothApp() {
           event={event}
           visit={draft}
           onRetake={() => void booth.remove(draft.id)}
-          onSave={(phone, name) => {
-            void booth.change(draft.id, (v) => ({ ...v, status: "ready", phone, name, consentAt: new Date().toISOString() })).then(booth.sync);
-            setOpenId(draft.id);
-          }}
+          onSave={(phone, name) => saveGuest(draft.id, phone, name)}
         />
       );
     }
     if (open) {
+      const format = formatOf(open);
       return (
         <DoneScreen
           key={open.id}
@@ -190,11 +231,11 @@ export function BoothApp() {
           visit={open}
           siteUrl={booth.config!.siteUrl}
           online={online}
-          paper={paper}
+          paper={paperFor(format, paper)}
           onPaper={setPaper}
-          others={sheetFor(plan, unprinted, open).length - 1}
+          others={sheetFor(planFor(format), unprintedOf(format), open).length - 1}
           printing={printing}
-          onPrint={(how) => void print(event, open, how)}
+          onPrint={(how) => staffPrint(event, format, open, how)}
           onPay={(method, amount) => void booth.change(open.id, (v) => markPaid(v, method, amount, () => crypto.randomUUID())).then(booth.sync)}
           onUndoPay={() => void booth.change(open.id, undoPaid).then(booth.sync)}
           onSent={() => void booth.change(open.id, (v) => ({ ...v, linkSentAt: new Date().toISOString() }))}
@@ -205,11 +246,79 @@ export function BoothApp() {
         />
       );
     }
-    return <CameraScreen key={event.id} event={event} onPhoto={(file) => takePhoto(event, file)} />;
+    if (settingUp) {
+      return (
+        <SetupScreen
+          event={event}
+          setup={setup}
+          paper={paperFor("strip", paper)}
+          onChange={change}
+          onPaper={setPaper}
+          onBack={() => setSettingUp(false)}
+          onStart={() => {
+            setSettingUp(false);
+            setKiosk("on");
+            void document.documentElement.requestFullscreen?.().catch(() => undefined);
+          }}
+        />
+      );
+    }
+    const strip = setup.format === "strip";
+    return (
+      <>
+        <FormatSwitch strip={strip} onPick={(s) => change({ format: s ? "strip" : "polaroid" })} onSetup={() => setSettingUp(true)} />
+        {strip ? (
+          <StripCamera
+            key={`${event.id}-strip`}
+            setup={setup}
+            onFlip={() => change({ facing: setup.facing === "user" ? "environment" : "user" })}
+            onPhotos={(files) => takePhotos(event, files, theme)}
+          />
+        ) : (
+          <CameraScreen key={event.id} event={event} onPhoto={(file) => takePhotos(event, [file])} />
+        )}
+      </>
+    );
+  }
+
+  const frame = "booth fixed inset-0 z-40 flex flex-col gap-3 bg-black px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-[calc(env(safe-area-inset-top)+10px)] text-white";
+
+  if (kiosk && event && !booth.storageError) {
+    const printNow = setup.printNow && planFor("strip").paper !== "a4";
+    return (
+      <main className={frame}>
+        <BoothMode
+          event={event}
+          setup={{ ...setup, printNow }}
+          siteUrl={booth.config!.siteUrl}
+          draft={draft?.strip ? draft : undefined}
+          open={open?.strip ? open : undefined}
+          printing={printing}
+          onPhotos={(files) => takePhotos(event, files, theme)}
+          onDiscard={(v) => void booth.remove(v.id)}
+          onSave={(v, phone, name) => saveGuest(v.id, phone, name)}
+          onPrint={async (v) => Boolean(await print(event, "strip", v, "print"))}
+          onPrinted={(v) => {
+            countPrints([v]);
+            const { payment } = setup;
+            if (payment !== "none" && event.printPricePaise) {
+              void booth.change(v.id, (x) => markPaid(x, payment, event.printPricePaise, () => crypto.randomUUID())).then(booth.sync);
+            }
+          }}
+          onNext={() => setOpenId(null)}
+          onExit={() => {
+            setKiosk("off");
+            setOpenId(null);
+            setMessage(null);
+            if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+          }}
+        />
+      </main>
+    );
   }
 
   return (
-    <main className="booth fixed inset-0 z-40 flex flex-col gap-3 bg-black px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-[calc(env(safe-area-inset-top)+10px)] text-white">
+    <main className={frame}>
       <header className="flex items-center gap-2 text-sm">
         {/* Offline there's nowhere to leave to. */}
         {online ? (
@@ -251,7 +360,7 @@ export function BoothApp() {
         <PrintedSheet
           guests={asking.map((v) => v.name || formatPhone(v.phone))}
           onPrinted={() => {
-            for (const v of asking) void booth.change(v.id, (x) => ({ ...x, prints: x.prints + 1 }));
+            countPrints(asking);
             setAsking(null);
           }}
           onFailed={() => setAsking(null)}

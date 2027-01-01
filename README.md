@@ -28,6 +28,8 @@ Guests are photographed at a custom backdrop and get a private gallery link on W
 3. Print two minis on a 4 x 6 photo (the default) or a postcard, one on a card-size sheet, or up to ten guests on A4, through the phone's print box or the printer maker's app. The booth then asks **Did it print?** A guest leaves the print queue only on a yes.
 4. Mark them paid by cash or UPI. **Today** shows what this phone has taken.
 
+**Strips and booth mode.** Switch the camera from Polaroid to **Strip** to take 3 or 4 photos from one tap. They print as two matching strips on one 4 x 6, to cut down the middle, or five guests' strips on A4. Six designs: plain and wedding use the event's colours, and birthday, Goa sunset, date night and café have their own. In **Strips and booth mode**, **Start booth mode** hands the phone to guests: one Start button, then their number and consent, then the print. Press and hold **Staff** to leave. Each photo of a strip uploads to the guest's gallery and counts towards the plan's photo limit. A browser can't print by itself, so the phone's print box still opens for every strip.
+
 Photos, numbers and payments are saved on the phone first and upload when there's signal, so the booth keeps working offline. Uploaded guests are dropped from the phone after 7 days. An event must still be live for new guests to upload, so close it only once **Today** shows everyone uploaded.
 
 **Android app.** `mobile/` wraps the booth with native printing and sharing. The **Android APK** action builds a debug APK. Each build has a different debug signature, so uninstall the old one first, and only once **Today** shows everyone uploaded. To print on an Epson, install Epson Print Enabler from the Play Store.

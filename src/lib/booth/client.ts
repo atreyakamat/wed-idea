@@ -44,13 +44,13 @@ export const boothApi: BoothApi = {
     });
     return guest;
   },
-  uploadPhoto: async (v, guest) => {
-    const paths = photoPaths(v.organizationId, v.eventId, guest.id, v.photo.id);
+  uploadPhoto: async (v, guest, photo) => {
+    const paths = photoPaths(v.organizationId, v.eventId, guest.id, photo.id);
     const bucket = createClient().storage.from("event-photos");
     const options = { contentType: "image/jpeg", upsert: false, cacheControl: "31536000" };
     const results = await Promise.all([
-      bucket.upload(paths.full, v.photo.full, options),
-      bucket.upload(paths.thumb, v.photo.thumb, options),
+      bucket.upload(paths.full, photo.full, options),
+      bucket.upload(paths.thumb, photo.thumb, options),
     ]);
     // The server checks both files exist before recording the photo, which
     // also tells a real refusal apart from a lost connection.
@@ -59,9 +59,9 @@ export const boothApi: BoothApi = {
       await request("/api/booth/photos", {
         eventId: v.eventId,
         guestId: guest.id,
-        photoId: v.photo.id,
-        width: v.photo.width,
-        height: v.photo.height,
+        photoId: photo.id,
+        width: photo.width,
+        height: photo.height,
       });
     } catch (e) {
       if (failed && !(e instanceof SignedOutError)) throw new OfflineError("Upload didn't finish.");

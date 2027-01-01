@@ -1,10 +1,19 @@
 // Pure rules about booth visits: what still needs uploading, and money.
 import { formatIstDate } from "@/lib/events/time";
-import type { Payment, PaymentMethod, Visit } from "./types";
+import type { BoothPhoto, Payment, PaymentMethod, Visit } from "./types";
+
+export const photosOf = (v: Visit): BoothPhoto[] => [v.photo, ...(v.more ?? [])];
+
+export const allUploaded = (v: Visit) => photosOf(v).every((p) => p.uploaded);
+
+export function markUploaded(v: Visit, photoId: string): Visit {
+  const mark = (p: BoothPhoto) => (p.id === photoId ? { ...p, uploaded: true } : p);
+  return { ...v, photo: mark(v.photo), ...(v.more ? { more: v.more.map(mark) } : {}) };
+}
 
 export function needsUpload(v: Visit): boolean {
   if (v.status !== "ready") return false;
-  return !v.guest || !v.photo.uploaded || Boolean(v.payment && !v.payment.synced);
+  return !v.guest || !allUploaded(v) || Boolean(v.payment && !v.payment.synced);
 }
 
 export function markPaid(v: Visit, method: PaymentMethod, amountPaise: number, newId: () => string, now = new Date()): Visit {

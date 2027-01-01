@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mmToPx, printPlan, sheetFor, slotCards, toPaper } from "./print-plan";
+import { mmToPx, paperFor, printPlan, sheetFor, slotCards, toPaper } from "./print-plan";
 
 describe("printPlan", () => {
   it("fits two full-size minis on a postcard, inside the paper and apart", () => {
@@ -38,6 +38,27 @@ describe("printPlan", () => {
       expect(s.y + s.h).toBeLessThanOrEqual(heightMm - 3);
     }
     expect([cutsX.length, cutsY.length]).toEqual([2, 4]);
+  });
+
+  it("puts two strips on a 4 x 6, meeting in the middle, inside the printer's border", () => {
+    const { slots, widthMm, heightMm } = printPlan("4x6", "strip");
+    expect(slots).toHaveLength(2);
+    expect(slots[0].x).toBeCloseTo(3);
+    expect(slots[0].x + slots[0].w).toBeCloseTo(widthMm / 2);
+    expect(slots[1].x).toBeCloseTo(widthMm / 2);
+    expect(slots[1].x + slots[1].w).toBeCloseTo(widthMm - 3);
+    expect([slots[0].y, slots[0].y + slots[0].h]).toEqual([expect.closeTo(3), expect.closeTo(heightMm - 3)]);
+    expect(slotCards(printPlan("4x6", "strip"), ["a"])).toEqual(["a", "a"]);
+  });
+
+  it("puts one strip each from five guests on A4", () => {
+    const plan = printPlan("a4", "strip");
+    expect(plan.slots).toHaveLength(5);
+    expect(slotCards(plan, ["a", "b"])).toEqual(["a", "b"]);
+  });
+
+  it("moves strips to 4 x 6 when the picked paper is too small for them", () => {
+    expect([paperFor("strip", "postcard"), paperFor("strip", "card"), paperFor("strip", "a4"), paperFor("polaroid", "postcard")]).toEqual(["4x6", "4x6", "a4", "postcard"]);
   });
 
   it("uses 4 x 6 until another paper is picked", () => {

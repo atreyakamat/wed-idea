@@ -24,6 +24,24 @@ export function Steps({ current }: Readonly<{ current: number }>) {
   );
 }
 
+/** Polaroid or strip, and the way into booth mode. Sits above the camera. */
+export function FormatSwitch({ strip, onPick, onSetup }: Readonly<{ strip: boolean; onPick: (strip: boolean) => void; onSetup: () => void }>) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-2 text-sm">
+      <div className="flex rounded-full bg-[var(--booth-chip)] p-1" role="group" aria-label="What to take">
+        {[false, true].map((s) => (
+          <button key={String(s)} type="button" aria-pressed={s === strip} onClick={() => onPick(s)} className={`rounded-full px-4 py-1.5 font-semibold ${s === strip ? "bg-white text-black" : "text-white/70"}`}>
+            {s ? "Strip" : "Polaroid"}
+          </button>
+        ))}
+      </div>
+      <button type="button" onClick={onSetup} className={`${quietButton} px-4 py-2.5`}>
+        Strips and booth mode
+      </button>
+    </div>
+  );
+}
+
 /** A short buzz where the phone supports it. */
 export function buzz(ms = 30) {
   navigator.vibrate?.(ms);

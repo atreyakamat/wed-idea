@@ -14,19 +14,17 @@ export function TodayScreen({
   onOpen,
   onRemove,
   onBack,
-  waitingPrints,
+  sheets,
   printing,
-  onPrintSheet,
 }: Readonly<{
   event: BoothEvent;
   visits: Visit[];
   onOpen: (id: string) => void;
   onRemove: (v: Visit) => void;
   onBack: () => void;
-  /** Guests not yet printed, when printing on A4. */
-  waitingPrints: number;
+  /** The next sheet to print, for polaroids and for strips. */
+  sheets: { label: string; onPrint: () => void }[];
   printing: boolean;
-  onPrintSheet: () => void;
 }>) {
   const total = dayTotal(visits, event.id);
   const list = visits.filter((v) => v.eventId === event.id && v.status === "ready").sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -39,11 +37,11 @@ export function TodayScreen({
           Cash {formatInr(total.cash)} · UPI {formatInr(total.upi)} · {total.guests} paid
         </p>
       </section>
-      {waitingPrints ? (
-        <button type="button" onClick={onPrintSheet} disabled={printing} className={`${primaryButton} py-4 text-lg`}>
-          {printing ? "Preparing…" : `Print A4 sheet (${waitingPrints} waiting)`}
+      {sheets.map((s) => (
+        <button key={s.label} type="button" onClick={s.onPrint} disabled={printing} className={`${primaryButton} py-4 text-lg`}>
+          {printing ? "Preparing…" : s.label}
         </button>
-      ) : null}
+      ))}
       <button type="button" onClick={onBack} className={`${quietButton} py-3`}>
         Back to camera
       </button>

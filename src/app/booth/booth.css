@@ -23,6 +23,23 @@
 .booth-flash {
   animation: booth-flash 450ms ease-out both;
 }
+.booth-start:not(:disabled) {
+  animation: booth-start 2s ease-in-out infinite;
+}
+.booth-hold {
+  animation: booth-hold 1500ms linear both;
+  transform-origin: left;
+}
+@keyframes booth-start {
+  50% {
+    box-shadow: 0 0 0 14px rgb(242 181 68 / 0.2);
+  }
+}
+@keyframes booth-hold {
+  from {
+    transform: scaleX(0);
+  }
+}
 @keyframes booth-in {
   from {
     opacity: 0;
